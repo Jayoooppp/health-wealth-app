@@ -1,0 +1,141 @@
+version: "3"
+
+tasks:
+  default:
+    desc: Run the backend and mobile app
+    deps:
+      - backend:run
+      - mobile:start
+
+  install:
+    desc: Install all backend and mobile dependencies
+    deps:
+      - backend:install
+      - mobile:install
+
+  build:
+    desc: Build the backend and export the mobile app
+    deps:
+      - backend:build
+      - mobile:build
+
+  test:
+    desc: Run backend tests and mobile validation
+    deps:
+      - backend:test
+      - mobile:typecheck
+      - mobile:lint
+
+  backend:install:
+    desc: Download Go modules
+    dir: backend
+    cmds:
+      - go mod download
+
+  backend:build:
+    desc: Build the Go API
+    dir: backend
+    cmds:
+      - go build ./cmd/api
+
+  backend:run:
+    desc: Start the Go API
+    dir: backend
+    cmds:
+      - go run ./cmd/api
+
+  backend:run-air:
+    desc: Start the Go API with automatic live reload
+    dir: backend
+    cmds:
+      - air
+
+  backend:test:
+    desc: Run all Go tests
+    dir: backend
+    cmds:
+      - go test ./...
+
+  backend:format:
+    desc: Format Go source files
+    dir: backend
+    cmds:
+      - gofmt -w .
+
+  backend:vet:
+    desc: Vet all Go packages
+    dir: backend
+    cmds:
+      - go vet ./...
+
+  backend:format-vet:
+    desc: Format and vet the Go backend
+    deps:
+      - backend:format
+      - backend:vet
+
+  mobile:install:
+    desc: Install mobile dependencies
+    dir: mobile
+    cmds:
+      - npm install
+
+  mobile:start:
+    desc: Start the Expo development server
+    dir: mobile
+    cmds:
+      - npx expo start
+
+  mobile:start-tunnel:
+    desc: Start Expo over a tunnel
+    dir: mobile
+    cmds:
+      - npx expo start --tunnel
+
+  mobile:start-android:
+    desc: Start Expo for Android
+    dir: mobile
+    cmds:
+      - npx expo start --android
+
+  mobile:start-ios:
+    desc: Start Expo for iOS
+    dir: mobile
+    cmds:
+      - npx expo start --ios
+
+  mobile:start-web:
+    desc: Start Expo for web
+    dir: mobile
+    cmds:
+      - npx expo start --web
+
+  mobile:clean-start:
+    desc: Start Expo with the Metro cache cleared
+    dir: mobile
+    cmds:
+      - npx expo start --clear
+
+  mobile:typecheck:
+    desc: Type-check the mobile app
+    dir: mobile
+    cmds:
+      - npm run typecheck
+
+  mobile:lint:
+    desc: Lint the mobile app
+    dir: mobile
+    cmds:
+      - npm run lint
+
+  mobile:doctor:
+    desc: Run Expo Doctor
+    dir: mobile
+    cmds:
+      - npm run doctor
+
+  mobile:build:
+    desc: Export the mobile app
+    dir: mobile
+    cmds:
+      - npx expo export --platform all

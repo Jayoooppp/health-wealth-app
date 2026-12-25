@@ -80,17 +80,15 @@ health-wealth-app/
 
 ## 6. Development Commands
 
-### Backend (`backend/`)
+Use `task.yml` for every build, run, install, format, lint, type-check, or test command. Run Task-compatible commands with `task --taskfile task.yml <task-name>` (for example, `task --taskfile task.yml test`). Do not add ad-hoc tool commands to project documentation.
 
-- Run server: `go run main.go` (or `air` for live-reload)
-- Run tests: `go test ./...`
-- Format & vet: `gofmt -w . && go vet ./...`
-
-### Mobile (`mobile/`)
-
-- Start Expo dev server: `npx expo start` (use `--tunnel` if local Wi-Fi blocks connections)
-- Type-check: `npx tsc --noEmit`
-- Lint: `npm run lint`
+- Install dependencies: `task --taskfile task.yml install`
+- Build the application: `task --taskfile task.yml build`
+- Run both application halves: `task --taskfile task.yml`
+- Run all validation: `task --taskfile task.yml test`
+- Format and vet the backend: `task --taskfile task.yml backend:format-vet`
+- Backend tasks: `backend:install`, `backend:build`, `backend:run`, `backend:run-air`, `backend:test`, `backend:format`, `backend:vet`
+- Mobile tasks: `mobile:install`, `mobile:start`, `mobile:start-tunnel`, `mobile:start-android`, `mobile:start-ios`, `mobile:start-web`, `mobile:clean-start`, `mobile:typecheck`, `mobile:lint`, `mobile:doctor`, `mobile:build`
 
 ---
 

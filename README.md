@@ -161,24 +161,16 @@ EXPO_PUBLIC_API_URL=http://192.168.1.42:8080
 
 ### 2. Run the App
 
-Open **two terminals**:
+Use the repository `task.yml` commands with a Task-compatible runner:
 
-**Terminal 1 — Start the Go Backend**
+- `task --taskfile task.yml install`
+- `task --taskfile task.yml`
+- `task --taskfile task.yml build`
+- `task --taskfile task.yml test`
+- `task --taskfile task.yml backend:run-air`
+- `task --taskfile task.yml mobile:start-tunnel`
 
-```bash
-cd backend
-go run main.go
-# Or use `air` for automatic live-reload on file save
-```
-
-**Terminal 2 — Start the Expo Dev Server**
-
-```bash
-cd mobile
-npx expo start
-```
-
-Scan the QR code in Terminal 2 with your phone to launch the app and verify the connection to your Go backend. _(If your Wi-Fi blocks local connections, run `npx expo start --tunnel`.)_
+Scan the Expo QR code with your phone to verify the connection to the Go backend.
 
 ---
 

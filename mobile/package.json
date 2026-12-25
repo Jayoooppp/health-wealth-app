@@ -29,6 +29,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "clean": "expo start --clear",
+    "typecheck": "npx @expo/agent-cli typecheck",
+    "lint": "npx @expo/agent-cli lint",
     "doctor": "npx expo-doctor",
     "update": "npx expo install --fix"
   },
