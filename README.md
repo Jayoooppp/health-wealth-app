@@ -107,14 +107,14 @@ Switch seamlessly between **Health** and **Wealth** via a top segmented toggle, 
 
 ## 🛠️ Tech Stack
 
-| Layer               | Technology                              | Purpose                                                                                                               |
-| :------------------ | :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| **Mobile App**      | React Native, Expo, TypeScript          | Cross-platform iOS & Android app with native camera, mic, notifications, and HealthKit / Health Connect step tracking |
-| **Backend API**     | Go (`net/http` / Chi, `pgxpool`, River) | High-performance REST API, deterministic projection math, and PostgreSQL-backed job scheduling                        |
-| **Database & Auth** | Supabase (PostgreSQL + Auth)            | Managed Postgres via Supavisor pooler, JWT authentication, and pre-aggregated `daily_summaries`                       |
-| **Object Storage**  | Supabase Storage (S3 API)               | Stores compressed meal photos; raw audio clips are streamed to AI and discarded immediately                           |
-| **AI Layer**        | Gemini API (`google.golang.org/genai`)  | Multimodal photo/voice-to-JSON extraction and playful copy generation                                                 |
-| **Development Tools** | VS Code, Go, Node.js, Expo CLI       | Local development with no container setup required                                                                       |
+| Layer                 | Technology                              | Purpose                                                                                                               |
+| :-------------------- | :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Mobile App**        | React Native, Expo, TypeScript          | Cross-platform iOS & Android app with native camera, mic, notifications, and HealthKit / Health Connect step tracking |
+| **Backend API**       | Go (`net/http` / Chi, `pgxpool`, River) | High-performance REST API, deterministic projection math, and PostgreSQL-backed job scheduling                        |
+| **Database & Auth**   | Supabase (PostgreSQL + Auth)            | Managed Postgres via Supavisor pooler, JWT authentication, and pre-aggregated `daily_summaries`                       |
+| **Object Storage**    | Supabase Storage (S3 API)               | Stores compressed meal photos; raw audio clips are streamed to AI and discarded immediately                           |
+| **AI Layer**          | Gemini API (`google.golang.org/genai`)  | Multimodal photo/voice-to-JSON extraction and playful copy generation                                                 |
+| **Development Tools** | VS Code, Go, Node.js, Expo CLI          | Local development with no container setup required                                                                    |
 
 ---
 
