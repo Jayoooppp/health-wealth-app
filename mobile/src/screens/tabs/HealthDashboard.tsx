@@ -26,6 +26,7 @@ export function HealthDashboard({ me }: HealthDashboardProps) {
 
   const weightDiff = hb ? Number((hb.target_weight_kg - hb.weight_kg).toFixed(1)) : 0;
   const remaining = hb ? hb.daily_calorie_target - totalCalories : 0;
+  const isOverCalories = hb != null && totalCalories > hb.daily_calorie_target;
 
   return (
     <View style={styles.container}>
@@ -35,7 +36,12 @@ export function HealthDashboard({ me }: HealthDashboardProps) {
           DAILY CALORIE TARGET
         </Text>
         <View style={styles.heroRow}>
-          <Text style={[typography.displayXl, styles.heroNumeral]}>
+          <Text
+            style={[
+              typography.displayXl,
+              isOverCalories ? styles.heroNumeralMuted : styles.heroNumeral,
+            ]}
+          >
             {hb ? hb.daily_calorie_target.toLocaleString("en-US") : "—"}
           </Text>
           <Text style={[typography.headlineSm, styles.heroUnit]}>kcal / day</Text>
@@ -95,14 +101,26 @@ export function HealthDashboard({ me }: HealthDashboardProps) {
           </View>
           <View>
             <View style={styles.tileValueRow}>
-              <Text style={[typography.displayMd, { color: colors.onSurface }]}>
+              <Text
+                style={[
+                  typography.displayMd,
+                  { color: isOverCalories ? colors.accent : colors.onSurface },
+                ]}
+              >
                 {totalCalories.toLocaleString("en-US")}
               </Text>
               <Text style={[typography.labelMd, { color: colors.onSurfaceVariant }]}>
                 kcal in
               </Text>
             </View>
-            <Text style={[typography.bodySm, styles.metaText, { marginTop: 4 }]}>
+            <Text
+              style={[
+                typography.bodySm,
+                styles.metaText,
+                { marginTop: 4 },
+                isOverCalories && { color: colors.accent },
+              ]}
+            >
               {meals.length === 0
                 ? "Tap + to log your first meal"
                 : `${meals.length} ${meals.length === 1 ? "meal" : "meals"} · ${
@@ -192,6 +210,9 @@ const styles = StyleSheet.create({
   },
   heroNumeral: {
     color: colors.accent, // single ember hero metric
+  },
+  heroNumeralMuted: {
+    color: colors.onSurface,
   },
   heroUnit: {
     color: colors.onSurfaceVariant,

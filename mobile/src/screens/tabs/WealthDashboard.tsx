@@ -19,6 +19,10 @@ export function WealthDashboard({ me }: WealthDashboardProps) {
   const { expenseTotals, expenses } = useLogs();
   const wb = me.wealth_baseline;
   const currency = wb?.currency ?? "INR";
+  const isOverLimit =
+    wb != null &&
+    wb.daily_safe_spend_limit > 0 &&
+    expenseTotals.total > wb.daily_safe_spend_limit;
   const toneLabel =
     me.user_profile.notification_tone === "playful_roast"
       ? "PLAYFUL ROAST"
@@ -32,7 +36,12 @@ export function WealthDashboard({ me }: WealthDashboardProps) {
           DAILY SAFE SPEND LIMIT
         </Text>
         <View style={styles.heroRow}>
-          <Text style={[typography.displayXl, styles.heroNumeral]}>
+          <Text
+            style={[
+              typography.displayXl,
+              isOverLimit ? styles.heroNumeralMuted : styles.heroNumeral,
+            ]}
+          >
             {wb ? formatCurrency(wb.daily_safe_spend_limit, currency) : "—"}
           </Text>
           <Text style={[typography.headlineSm, styles.heroUnit]}>/ day</Text>
@@ -73,15 +82,32 @@ export function WealthDashboard({ me }: WealthDashboardProps) {
             </Text>
           </View>
           <View>
+            <View style={styles.tileValueRow}>
+              <Text
+                style={[
+                  typography.numeralMd,
+                  { color: isOverLimit ? colors.accent : colors.onSurface },
+                ]}
+                numberOfLines={1}
+              >
+                {formatCurrency(expenseTotals.total, currency)}
+              </Text>
+              <Text style={[typography.labelMd, { color: colors.onSurfaceVariant }]}>
+                spent
+              </Text>
+            </View>
             <Text
-              style={[typography.numeralMd, { color: colors.onSurface }]}
-              numberOfLines={1}
+              style={[
+                typography.bodySm,
+                styles.metaText,
+                { marginTop: 4 },
+                isOverLimit && { color: colors.accent },
+              ]}
             >
-              {formatCurrency(expenseTotals.total, currency)}
-            </Text>
-            <Text style={[typography.bodySm, styles.metaText, { marginTop: 4 }]}>
               {expenses.length === 0
                 ? "Tap + to log spend"
+                : isOverLimit
+                ? `${formatCurrency(expenseTotals.total - (wb?.daily_safe_spend_limit ?? 0), currency)} over limit`
                 : `Ess ${formatCurrency(expenseTotals.essential, currency)} · Opt ${formatCurrency(expenseTotals.not_necessary, currency)}`}
             </Text>
           </View>
@@ -170,6 +196,11 @@ const styles = StyleSheet.create({
     fontSize: 48,
     lineHeight: 50,
   },
+  heroNumeralMuted: {
+    color: colors.onSurface,
+    fontSize: 48,
+    lineHeight: 50,
+  },
   heroUnit: {
     color: colors.onSurfaceVariant,
   },
@@ -201,6 +232,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  tileValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+    flexWrap: "wrap",
   },
   inverseCard: {
     backgroundColor: colors.surfaceInverse,
