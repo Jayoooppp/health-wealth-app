@@ -19,12 +19,13 @@ import (
 )
 
 type MealsHandler struct {
-	pool    *pgxpool.Pool
-	storage storage.PhotoStorage
+	pool      *pgxpool.Pool
+	storage   storage.PhotoStorage
+	dashboard *DashboardHandler
 }
 
-func NewMealsHandler(pool *pgxpool.Pool, photoStorage storage.PhotoStorage) *MealsHandler {
-	return &MealsHandler{pool: pool, storage: photoStorage}
+func NewMealsHandler(pool *pgxpool.Pool, photoStorage storage.PhotoStorage, dash *DashboardHandler) *MealsHandler {
+	return &MealsHandler{pool: pool, storage: photoStorage, dashboard: dash}
 }
 
 // List handles GET /api/meals?date=YYYY-MM-DD.
@@ -205,6 +206,10 @@ func (h *MealsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.dashboard != nil {
+		h.dashboard.RefreshHealthCache(ctx, userID, current.LoggedAt.In(loc).Format("2006-01-02"))
+	}
+
 	if current.PhotoStoragePath != nil && *current.PhotoStoragePath != "" && h.storage != nil {
 		if signed, err := h.storage.GetSignedURL(ctx, *current.PhotoStoragePath); err == nil && signed != "" {
 			current.PhotoURL = &signed
@@ -273,6 +278,10 @@ func (h *MealsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	// Best-effort cleanup of the private meal photo object after DB commit.
 	cleanupPhoto(ctx, h.storage, photoPath)
+
+	if h.dashboard != nil {
+		h.dashboard.RefreshHealthCache(ctx, userID, summaryDate)
+	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"deleted": mealID})
 }

@@ -204,3 +204,109 @@ export interface UpdateExpensePayload {
   expense_type?: ExpenseType;
   category?: ExpenseCategory;
 }
+
+// -----------------------------------------------------------------------------
+// Phase 3 — Deterministic Projections & Live Mirrored Dashboards
+// -----------------------------------------------------------------------------
+
+export type ProjectionMood = "hype" | "chill" | "tease" | "alert";
+
+export interface ProjectionCopy {
+  headline: string;
+  body: string;
+  badge_label: string;
+  mood: ProjectionMood;
+  tone: NotificationTone;
+}
+
+export interface NextMealSlot {
+  meal_type: MealType;
+  label: string;
+  time: string;
+}
+
+export interface SpendSplit {
+  essential: number;
+  not_necessary: number;
+  investment: number;
+  total: number;
+  essential_pct: number;
+  not_necessary_pct: number;
+  investment_pct: number;
+}
+
+export interface HealthMetrics {
+  calories_in: number;
+  calories_burned_bmr: number;
+  calories_burned_active: number;
+  total_calories_burned: number;
+  daily_calorie_target: number;
+  remaining_calories: number;
+  intake_to_burn_ratio: number;
+  steps: number;
+  weight_kg: number;
+  target_weight_kg: number;
+}
+
+export interface HealthProjection {
+  status: string;
+  daily_delta_kcal: number;
+  days_used_in_avg: number;
+  projected_weight_30d_kg: number;
+  days_to_target_weight?: number | null;
+  playful_milestone_days: number;
+  playful_milestone_weight_kg: number;
+}
+
+export interface HealthDashboardResponse {
+  date: string;
+  tone: NotificationTone;
+  metrics: HealthMetrics;
+  projection: HealthProjection;
+  copy: ProjectionCopy;
+  streak_days: number;
+  next_meal_slot: NextMealSlot;
+  recent_meals: MealLog[];
+}
+
+export interface WealthMetrics {
+  today_essential: number;
+  today_not_necessary: number;
+  today_investment: number;
+  today_total_spend: number;
+  daily_safe_spend_limit: number;
+  daily_remaining: number;
+  daily_spend_ratio: number;
+  mtd_essential: number;
+  mtd_not_necessary: number;
+  mtd_investment: number;
+  mtd_total_spend: number;
+  monthly_income: number;
+  monthly_fixed_essentials: number;
+  monthly_savings_target: number;
+  current_savings: number;
+  elapsed_days_in_month: number;
+  days_in_month: number;
+}
+
+export interface WealthProjection {
+  status: string;
+  daily_burn_rate: number;
+  projected_monthly_spend: number;
+  projected_monthly_net: number;
+  savings_runway_months?: number | null;
+  savings_rate_pct?: number | null;
+}
+
+export interface WealthDashboardResponse {
+  date: string;
+  tone: NotificationTone;
+  currency: string;
+  metrics: WealthMetrics;
+  split_today: SpendSplit;
+  split_mtd: SpendSplit;
+  projection: WealthProjection;
+  copy: ProjectionCopy;
+  streak_days: number;
+  recent_expenses: ExpenseLog[];
+}

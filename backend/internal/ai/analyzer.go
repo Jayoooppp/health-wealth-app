@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"health-wealth/backend/internal/models"
+	"health-wealth/backend/internal/projection"
 )
 
 // ParseInput holds raw multimodal input passed to an AIAnalyzer.
@@ -17,8 +18,10 @@ type ParseInput struct {
 	DefaultMealType string
 }
 
-// AIAnalyzer decouples HTTP handlers from the underlying LLM SDK so tests
-// can inject mocks cleanly.
+// AIAnalyzer decouples HTTP handlers and services from the underlying LLM SDK
+// so tests can inject mocks cleanly.
 type AIAnalyzer interface {
 	ParseLogInput(ctx context.Context, input ParseInput) (*models.ParsedLogDraft, error)
+	GenerateHealthProjectionCopy(ctx context.Context, stats projection.HealthStats, tone string) (*models.ProjectionCopy, error)
+	GenerateWealthProjectionCopy(ctx context.Context, stats projection.WealthStats, tone string) (*models.ProjectionCopy, error)
 }

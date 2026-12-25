@@ -71,10 +71,11 @@ func main() {
 
 	auth := middleware.NewSupabaseAuth(cfg.SupabaseURL, cfg.SupabaseJWTSecret)
 	healthHandler := handlers.NewHealthHandler(pool)
-	profileHandler := handlers.NewProfileHandler(pool)
-	logsHandler := handlers.NewLogsHandler(pool, analyzer, photoStorage)
-	mealsHandler := handlers.NewMealsHandler(pool, photoStorage)
-	expensesHandler := handlers.NewExpensesHandler(pool)
+	dashboardHandler := handlers.NewDashboardHandler(pool, analyzer, photoStorage)
+	profileHandler := handlers.NewProfileHandler(pool, dashboardHandler)
+	logsHandler := handlers.NewLogsHandler(pool, analyzer, photoStorage, dashboardHandler)
+	mealsHandler := handlers.NewMealsHandler(pool, photoStorage, dashboardHandler)
+	expensesHandler := handlers.NewExpensesHandler(pool, dashboardHandler)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -109,6 +110,10 @@ func main() {
 			r.Get("/expenses", expensesHandler.List)
 			r.Patch("/expenses/{id}", expensesHandler.Update)
 			r.Delete("/expenses/{id}", expensesHandler.Delete)
+
+			// Phase 3: Live Mirrored Dashboards (cached copy, deterministic math)
+			r.Get("/dashboard/health", dashboardHandler.GetHealth)
+			r.Get("/dashboard/wealth", dashboardHandler.GetWealth)
 		})
 	})
 

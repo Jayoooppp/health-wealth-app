@@ -11,6 +11,7 @@ import (
 	"google.golang.org/genai"
 
 	"health-wealth/backend/internal/models"
+	"health-wealth/backend/internal/projection"
 	"health-wealth/backend/internal/service"
 )
 
@@ -108,6 +109,8 @@ func (g *GeminiAnalyzer) ParseLogInput(ctx context.Context, input ParseInput) (*
 			return nil, fmt.Errorf("audio bytes are empty")
 		}
 		mimeType := normalizeAudioMIME(input.MediaMIMEType)
+		log.Printf("gemini parse audio: bytes=%d header_mime=%q using_mime=%q",
+			len(input.MediaBytes), input.MediaMIMEType, mimeType)
 		prompt := contextHint + "\nTranscribe this voice note (may be English or Hinglish/mixed language) and extract any meal and/or one or more expenses mentioned."
 		parts = append(parts, genai.NewPartFromText(prompt))
 		parts = append(parts, genai.NewPartFromBytes(input.MediaBytes, mimeType))
@@ -144,6 +147,105 @@ func (g *GeminiAnalyzer) ParseLogInput(ctx context.Context, input ParseInput) (*
 	}
 
 	return service.NormalizeParsedDraft(&draft, defaultCurrency, defaultMealType), nil
+}
+
+const copySystemInstruction = `You write ultra-short, punchy projection cards for a Health & Wealth mobile app.
+STRICT RULES:
+- Use ONLY the exact pre-calculated numbers provided in the prompt. NEVER invent, round differently, or recalculate any math.
+- "headline": <= 7 words, snappy.
+- "body": 1–2 concise sentences referencing the exact numbers given.
+- "badge_label": 2–3 words (e.g. "Steady Pace", "Snack Attack", "Wealth Mode", "Wallet on Fire").
+- "mood": strictly one of "hype", "chill", "tease", "alert".
+- Tone "playful_roast": cheeky, witty, like a funny friend lightly teasing—never cruel, body-shaming, or anxiety-inducing.
+- Tone "gentle_coach": warm, grounded, supportive, and encouraging.
+- Return strictly valid JSON matching the schema.`
+
+// GenerateHealthProjectionCopy converts deterministic HealthStats into playful or gentle copy.
+func (g *GeminiAnalyzer) GenerateHealthProjectionCopy(
+	ctx context.Context,
+	stats projection.HealthStats,
+	tone string,
+) (*models.ProjectionCopy, error) {
+	tone = normalizeTone(tone)
+	payload, _ := json.Marshal(stats)
+	prompt := fmt.Sprintf("Domain: health\nTone: %s\nVerified stats JSON:\n%s", tone, string(payload))
+	return g.generateCopy(ctx, prompt, tone)
+}
+
+// GenerateWealthProjectionCopy converts deterministic WealthStats into playful or gentle copy.
+func (g *GeminiAnalyzer) GenerateWealthProjectionCopy(
+	ctx context.Context,
+	stats projection.WealthStats,
+	tone string,
+) (*models.ProjectionCopy, error) {
+	tone = normalizeTone(tone)
+	payload, _ := json.Marshal(stats)
+	prompt := fmt.Sprintf("Domain: wealth\nTone: %s\nVerified stats JSON:\n%s", tone, string(payload))
+	return g.generateCopy(ctx, prompt, tone)
+}
+
+func (g *GeminiAnalyzer) generateCopy(ctx context.Context, prompt, tone string) (*models.ProjectionCopy, error) {
+	temp := float32(0.75)
+	cfg := &genai.GenerateContentConfig{
+		SystemInstruction: genai.NewContentFromText(copySystemInstruction, genai.RoleUser),
+		ResponseMIMEType:  "application/json",
+		ResponseSchema:    buildCopySchema(),
+		Temperature:       &temp,
+	}
+
+	resp, err := g.client.Models.GenerateContent(
+		ctx,
+		g.model,
+		[]*genai.Content{genai.NewContentFromText(prompt, genai.RoleUser)},
+		cfg,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("gemini copy generate: %w", err)
+	}
+
+	raw := strings.TrimSpace(resp.Text())
+	if raw == "" {
+		return nil, fmt.Errorf("gemini returned empty copy")
+	}
+
+	var out models.ProjectionCopy
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("decode projection copy json: %w", err)
+	}
+	out.Headline = strings.TrimSpace(out.Headline)
+	out.Body = strings.TrimSpace(out.Body)
+	out.BadgeLabel = strings.TrimSpace(out.BadgeLabel)
+	out.Tone = tone
+	if out.Mood != "hype" && out.Mood != "chill" && out.Mood != "tease" && out.Mood != "alert" {
+		out.Mood = "chill"
+	}
+	if out.Headline == "" || out.Body == "" {
+		return nil, fmt.Errorf("gemini returned incomplete projection copy")
+	}
+	return &out, nil
+}
+
+func normalizeTone(t string) string {
+	if strings.TrimSpace(t) == "playful_roast" {
+		return "playful_roast"
+	}
+	return "gentle_coach"
+}
+
+func buildCopySchema() *genai.Schema {
+	return &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"headline":    {Type: genai.TypeString},
+			"body":        {Type: genai.TypeString},
+			"badge_label": {Type: genai.TypeString},
+			"mood": {
+				Type: genai.TypeString,
+				Enum: []string{"hype", "chill", "tease", "alert"},
+			},
+		},
+		Required: []string{"headline", "body", "badge_label", "mood"},
+	}
 }
 
 func normalizeImageMIME(detected, header string) string {

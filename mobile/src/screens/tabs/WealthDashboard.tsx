@@ -1,6 +1,14 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { PiggyBank, Wallet } from "lucide-react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ArrowRight,
+  Calendar,
+  Flame,
+  PiggyBank,
+  Receipt,
+  Sparkles,
+} from "lucide-react-native";
+import { useLogs } from "../../context/LogsContext";
 import {
   colors,
   formatCurrency,
@@ -8,165 +16,446 @@ import {
   spacing,
   typography,
 } from "../../theme/tokens";
-import { useLogs } from "../../context/LogsContext";
-import type { MeResponse } from "../../types/api";
+import type { ExpenseType, MeResponse } from "../../types/api";
 
 interface WealthDashboardProps {
   me: MeResponse;
+  onOpenSettings: () => void;
+  onSeeAll: () => void;
+  onOpenQuickLog: () => void;
 }
 
-export function WealthDashboard({ me }: WealthDashboardProps) {
-  const { expenseTotals, expenses } = useLogs();
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function badgeLabel(t: ExpenseType): string {
+  if (t === "essential") return "ESSENTIAL";
+  if (t === "investment") return "INVEST";
+  return "NOT NEC.";
+}
+
+export function WealthDashboard({
+  me,
+  onOpenSettings,
+  onSeeAll,
+  onOpenQuickLog,
+}: WealthDashboardProps) {
+  const { wealthDashboard, expenses, expenseTotals, currency } = useLogs();
   const wb = me.wealth_baseline;
-  const currency = wb?.currency ?? "INR";
-  const isOverLimit =
-    wb != null &&
-    wb.daily_safe_spend_limit > 0 &&
-    expenseTotals.total > wb.daily_safe_spend_limit;
-  const toneLabel =
-    me.user_profile.notification_tone === "playful_roast"
-      ? "PLAYFUL ROAST"
-      : "GENTLE COACH";
+  const [splitWindow, setSplitWindow] = useState<"today" | "mtd">("today");
+
+  const activeCurrency = wealthDashboard?.currency ?? currency ?? wb?.currency ?? "INR";
+  const todaySpend =
+    wealthDashboard?.metrics.today_total_spend ??
+    expenseTotals.essential + expenseTotals.not_necessary;
+  const limit =
+    wealthDashboard?.metrics.daily_safe_spend_limit ??
+    wb?.daily_safe_spend_limit ??
+    0;
+  const remaining = limit - todaySpend;
+  const isOver = limit > 0 && todaySpend > limit;
+  const progressPct =
+    limit > 0 ? Math.min(100, Math.round((todaySpend / limit) * 100)) : 0;
+
+  const tone = wealthDashboard?.tone ?? me.user_profile.notification_tone;
+  const toneLabel = tone === "playful_roast" ? "Playful Roast" : "Gentle Coach";
+
+  const copy = wealthDashboard?.copy ?? {
+    headline: "Calm wallet, fresh day",
+    body: `You have ${formatCurrency(limit, activeCurrency)} in safe spend room today. Log an expense or investment to unlock your projection.`,
+    badge_label: "Wallet Safe",
+    mood: "chill",
+    tone,
+  };
+
+  const proj = wealthDashboard?.projection;
+  const mtdSpend = wealthDashboard?.metrics.mtd_total_spend ?? todaySpend;
+  const projectedNet = proj?.projected_monthly_net ?? 0;
+  const streakDays = wealthDashboard?.streak_days ?? 0;
+
+  const split =
+    splitWindow === "today"
+      ? wealthDashboard?.split_today ?? {
+          essential: expenseTotals.essential,
+          not_necessary: expenseTotals.not_necessary,
+          investment: expenseTotals.investment,
+          total: expenseTotals.total,
+          essential_pct: 0,
+          not_necessary_pct: 0,
+          investment_pct: 0,
+        }
+      : wealthDashboard?.split_mtd ?? {
+          essential: expenseTotals.essential,
+          not_necessary: expenseTotals.not_necessary,
+          investment: expenseTotals.investment,
+          total: expenseTotals.total,
+          essential_pct: 0,
+          not_necessary_pct: 0,
+          investment_pct: 0,
+        };
+
+  const recentExpenses =
+    wealthDashboard?.recent_expenses ?? expenses.slice(0, 3);
+
+  const badgeColor =
+    copy.mood === "alert"
+      ? colors.accent
+      : copy.mood === "hype"
+      ? colors.primary
+      : "rgba(244,242,236,0.16)";
+  const badgeTextColor =
+    copy.mood === "alert" || copy.mood === "hype"
+      ? colors.onPrimary
+      : colors.onInverse;
+
+  const heroMetricLabel =
+    proj?.savings_runway_months != null
+      ? "SAVINGS RUNWAY"
+      : "PROJECTED SAVINGS RATE";
+  const heroMetricValue =
+    proj?.savings_runway_months != null
+      ? `${proj.savings_runway_months.toFixed(1)} mo`
+      : proj?.savings_rate_pct != null
+      ? `${Math.round(proj.savings_rate_pct)}%`
+      : "—";
 
   return (
     <View style={styles.container}>
-      {/* Hero Metric Card — single ember numeral on screen per style.md */}
+      {/* 1. Top Hero Card — "Future You" Projection Card (Mirrored) */}
       <View style={styles.heroCard}>
-        <Text style={[typography.labelUppercase, styles.kicker]}>
-          DAILY SAFE SPEND LIMIT
-        </Text>
-        <View style={styles.heroRow}>
-          <Text
-            style={[
-              typography.displayXl,
-              isOverLimit ? styles.heroNumeralMuted : styles.heroNumeral,
+        <View style={styles.heroTopRow}>
+          <View style={[styles.moodBadge, { backgroundColor: badgeColor }]}>
+            <Sparkles size={11} strokeWidth={2.2} color={badgeTextColor} />
+            <Text style={[typography.caption, { color: badgeTextColor }]}>
+              {copy.badge_label.toUpperCase()}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={onOpenSettings}
+            style={({ pressed }) => [
+              styles.tonePill,
+              pressed && { opacity: 0.78 },
             ]}
           >
-            {wb ? formatCurrency(wb.daily_safe_spend_limit, currency) : "—"}
-          </Text>
-          <Text style={[typography.headlineSm, styles.heroUnit]}>/ day</Text>
+            <Text style={[typography.caption, { color: colors.onInverse }]}>
+              {toneLabel.toUpperCase()}
+            </Text>
+          </Pressable>
         </View>
-        <Text style={[typography.bodySm, styles.metaText]}>
-          Derived from income minus fixed essentials & savings target, capped by
-          your discretionary budget.
+
+        <Text style={[typography.headlineMd, styles.heroHeadline]}>
+          {copy.headline}
         </Text>
+        <Text style={[typography.bodyMd, styles.heroBody]}>{copy.body}</Text>
+
+        <View style={styles.heroDivider} />
+
+        <View style={styles.heroCalloutRow}>
+          <View style={{ gap: 2 }}>
+            <Text style={[typography.caption, styles.heroMuted]}>
+              {heroMetricLabel}
+            </Text>
+            <Text style={[typography.numeralMd, styles.heroCalloutValue]}>
+              {heroMetricValue}
+            </Text>
+          </View>
+          <View style={styles.ratioPill}>
+            <Text style={[typography.caption, styles.heroMuted]}>
+              BURN / DAY
+            </Text>
+            <Text style={[typography.numeralSm, { color: colors.primary }]}>
+              {formatCurrency(proj?.daily_burn_rate ?? todaySpend, activeCurrency)}
+            </Text>
+          </View>
+        </View>
       </View>
 
-      {/* 2-column stat tiles — single lime tile per screen per style.md */}
-      <View style={styles.grid}>
-        <View style={styles.accentTile}>
-          <View style={styles.tileHeader}>
-            <PiggyBank size={18} strokeWidth={2} color={colors.onPrimary} />
-            <Text style={[typography.labelUppercase, { color: "rgba(14,15,12,0.6)" }]}>
-              SAVINGS
-            </Text>
-          </View>
-          <View>
-            <Text
-              style={[typography.numeralMd, { color: colors.onPrimary }]}
-              numberOfLines={1}
-            >
-              {wb ? formatCurrency(wb.current_savings, currency) : "—"}
-            </Text>
-            <Text style={[typography.bodySm, { color: "rgba(14,15,12,0.65)", marginTop: 4 }]}>
-              Current balance
-            </Text>
-          </View>
+      {/* 2. Today's Spend Meter & Progress */}
+      <View style={styles.meterCard}>
+        <View style={styles.meterTop}>
+          <Text style={[typography.labelUppercase, styles.kicker]}>
+            TODAY · SPEND
+          </Text>
+          <Text style={[typography.labelSm, styles.kicker]}>
+            Limit {formatCurrency(limit, activeCurrency)}
+          </Text>
         </View>
 
-        <View style={styles.softTile}>
-          <View style={styles.tileHeader}>
-            <Wallet size={18} strokeWidth={2} color={colors.onSurface} />
-            <Text style={[typography.labelUppercase, styles.kicker]}>
-              TODAY
-            </Text>
-          </View>
-          <View>
-            <View style={styles.tileValueRow}>
-              <Text
-                style={[
-                  typography.numeralMd,
-                  { color: isOverLimit ? colors.accent : colors.onSurface },
-                ]}
-                numberOfLines={1}
-              >
-                {formatCurrency(expenseTotals.total, currency)}
-              </Text>
-              <Text style={[typography.labelMd, { color: colors.onSurfaceVariant }]}>
-                spent
-              </Text>
-            </View>
-            <Text
+        <View style={styles.meterValueRow}>
+          <Text
+            style={[
+              typography.displayMd,
+              { color: isOver ? colors.accent : colors.onSurface },
+            ]}
+          >
+            {formatCurrency(todaySpend, activeCurrency)}
+          </Text>
+          <Text style={[typography.headlineSm, styles.kicker]}>spent</Text>
+        </View>
+
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${progressPct}%`,
+                backgroundColor: isOver ? colors.accent : colors.surfaceInverse,
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.meterFooter}>
+          <Text
+            style={[
+              typography.bodySm,
+              isOver ? { color: colors.accent } : styles.kicker,
+            ]}
+          >
+            {remaining >= 0
+              ? `${formatCurrency(remaining, activeCurrency)} remaining`
+              : `${formatCurrency(Math.abs(remaining), activeCurrency)} over limit`}
+          </Text>
+          <Text style={[typography.bodySm, styles.kicker]}>
+            Invested {formatCurrency(wealthDashboard?.metrics.today_investment ?? expenseTotals.investment, activeCurrency)}
+          </Text>
+        </View>
+      </View>
+
+      {/* 3. 3-Way Categorized Split Card (Today | This Month) */}
+      <View style={styles.splitCard}>
+        <View style={styles.splitHeader}>
+          <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
+            Spend Split
+          </Text>
+          <View style={styles.splitToggle}>
+            <Pressable
+              onPress={() => setSplitWindow("today")}
               style={[
-                typography.bodySm,
-                styles.metaText,
-                { marginTop: 4 },
-                isOverLimit && { color: colors.accent },
+                styles.splitTab,
+                splitWindow === "today" && styles.splitTabActive,
               ]}
             >
-              {expenses.length === 0
-                ? "Tap + to log spend"
-                : isOverLimit
-                ? `${formatCurrency(expenseTotals.total - (wb?.daily_safe_spend_limit ?? 0), currency)} over limit`
-                : `Ess ${formatCurrency(expenseTotals.essential, currency)} · Opt ${formatCurrency(expenseTotals.not_necessary, currency)}`}
+              <Text
+                style={[
+                  typography.caption,
+                  {
+                    color:
+                      splitWindow === "today"
+                        ? colors.onInverse
+                        : colors.onSurfaceVariant,
+                  },
+                ]}
+              >
+                TODAY
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setSplitWindow("mtd")}
+              style={[
+                styles.splitTab,
+                splitWindow === "mtd" && styles.splitTabActive,
+              ]}
+            >
+              <Text
+                style={[
+                  typography.caption,
+                  {
+                    color:
+                      splitWindow === "mtd"
+                        ? colors.onInverse
+                        : colors.onSurfaceVariant,
+                  },
+                ]}
+              >
+                MONTH
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.stackedBar}>
+          {split.total <= 0 ? (
+            <View style={[styles.barSeg, { flex: 1, backgroundColor: colors.borderStrong }]} />
+          ) : (
+            <>
+              {split.essential_pct > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: split.essential_pct, backgroundColor: colors.surfaceInverse },
+                  ]}
+                />
+              ) : null}
+              {split.not_necessary_pct > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: split.not_necessary_pct, backgroundColor: colors.accent },
+                  ]}
+                />
+              ) : null}
+              {split.investment_pct > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: split.investment_pct, backgroundColor: colors.primary },
+                  ]}
+                />
+              ) : null}
+            </>
+          )}
+        </View>
+
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.surfaceInverse }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              ESS {Math.round(split.essential_pct)}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {formatCurrency(split.essential, activeCurrency)}
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.accent }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              OPT {Math.round(split.not_necessary_pct)}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {formatCurrency(split.not_necessary, activeCurrency)}
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.primary }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              INV {Math.round(split.investment_pct)}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {formatCurrency(split.investment, activeCurrency)}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* Dark Feature Card */}
-      <View style={styles.inverseCard}>
-        <View style={styles.inverseHeader}>
-          <Text style={[typography.labelUppercase, { color: "rgba(244,242,236,0.6)" }]}>
-            {toneLabel}
+      {/* 4. Compact 3-Column Stat Tiles */}
+      <View style={styles.statsRow}>
+        <View style={styles.statTile}>
+          <Flame size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+            {streakDays}d
           </Text>
-          <Text style={[typography.labelUppercase, { color: colors.primary }]}>
-            PHASE 3
-          </Text>
+          <Text style={[typography.caption, styles.kicker]}>STREAK</Text>
         </View>
-        <Text style={[typography.headlineMd, { color: colors.onInverse }]}>
-          Monthly guardrails ready.
-        </Text>
-        <Text style={[typography.bodySm, { color: "rgba(244,242,236,0.68)" }]}>
-          Expense tracking splits every rupee into Essential, Not Necessary, and
-          Investment—powering your live savings runway.
-        </Text>
+
+        <View style={styles.statTile}>
+          <Calendar size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text
+            style={[typography.numeralSm, { color: colors.onSurface }]}
+            numberOfLines={1}
+          >
+            {formatCurrency(mtdSpend, activeCurrency)}
+          </Text>
+          <Text style={[typography.caption, styles.kicker]}>MTD SPEND</Text>
+        </View>
+
+        <View style={styles.statTile}>
+          <PiggyBank size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text
+            style={[
+              typography.numeralSm,
+              { color: projectedNet < 0 ? colors.accent : colors.onSurface },
+            ]}
+            numberOfLines={1}
+          >
+            {formatCurrency(projectedNet, activeCurrency)}
+          </Text>
+          <Text style={[typography.caption, styles.kicker]}>NET PACE</Text>
+        </View>
       </View>
 
-      {/* Monthly Breakdown Strip */}
-      <View style={styles.breakdownCard}>
-        <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
-          Monthly Breakdown
-        </Text>
-        <View style={styles.divider} />
-        <View style={styles.row}>
-          <Text style={[typography.bodyMd, styles.metaText]}>Monthly Income</Text>
-          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
-            {wb ? formatCurrency(wb.monthly_income, currency) : "—"}
+      {/* 5. Today's Recent Activity */}
+      <View style={styles.recentSection}>
+        <View style={styles.recentHeader}>
+          <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
+            Recent Expenses
           </Text>
+          <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              See all
+            </Text>
+            <ArrowRight size={14} strokeWidth={2} color={colors.onSurface} />
+          </Pressable>
         </View>
-        <View style={styles.row}>
-          <Text style={[typography.bodyMd, styles.metaText]}>
-            Fixed Essentials
-          </Text>
-          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
-            {wb ? formatCurrency(wb.monthly_fixed_essentials, currency) : "—"}
-          </Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={[typography.bodyMd, styles.metaText]}>Savings Target</Text>
-          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
-            {wb ? formatCurrency(wb.monthly_savings_target, currency) : "—"}
-          </Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={[typography.bodyMd, styles.metaText]}>
-            Discretionary Cap
-          </Text>
-          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
-            {wb ? formatCurrency(wb.monthly_discretionary_limit, currency) : "—"}
-          </Text>
-        </View>
+
+        {recentExpenses.length === 0 ? (
+          <Pressable onPress={onOpenQuickLog} style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Receipt size={18} strokeWidth={2} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[typography.cardTitle, { color: colors.onSurface }]}>
+                No expenses logged today
+              </Text>
+              <Text style={[typography.bodySm, styles.kicker]}>
+                Tap or hold + to log a spend or dual meal+expense.
+              </Text>
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.recentList}>
+            {recentExpenses.map((e) => (
+              <Pressable key={e.id} onPress={onSeeAll} style={styles.recentRow}>
+                <View style={styles.rowBody}>
+                  <View style={styles.metaTop}>
+                    <View
+                      style={[
+                        styles.typeBadge,
+                        e.expense_type === "investment"
+                          ? { backgroundColor: colors.primary }
+                          : e.expense_type === "essential"
+                          ? { backgroundColor: colors.surfaceInverse }
+                          : { backgroundColor: colors.surfaceAlt },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          typography.caption,
+                          {
+                            color:
+                              e.expense_type === "investment"
+                                ? colors.onPrimary
+                                : e.expense_type === "essential"
+                                ? colors.onInverse
+                                : colors.onSurface,
+                          },
+                        ]}
+                      >
+                        {badgeLabel(e.expense_type)}
+                      </Text>
+                    </View>
+                    <Text style={[typography.caption, styles.kicker]}>
+                      {e.category.toUpperCase()} · {formatTime(e.logged_at)}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[typography.cardTitle, { color: colors.onSurface }]}
+                    numberOfLines={1}
+                  >
+                    {e.title}
+                  </Text>
+                </View>
+                <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+                  {formatCurrency(e.amount, e.currency)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -177,92 +466,208 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   heroCard: {
+    backgroundColor: colors.surfaceInverse,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  moodBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  tonePill: {
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "rgba(244,242,236,0.12)",
+  },
+  heroHeadline: {
+    color: colors.onInverse,
+    fontSize: 21,
+    lineHeight: 25,
+  },
+  heroBody: {
+    color: "rgba(244,242,236,0.74)",
+  },
+  heroDivider: {
+    height: 1,
+    backgroundColor: "rgba(244,242,236,0.14)",
+  },
+  heroCalloutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  heroMuted: {
+    color: "rgba(244,242,236,0.52)",
+  },
+  heroCalloutValue: {
+    color: colors.onInverse,
+    fontSize: 22,
+  },
+  ratioPill: {
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  meterCard: {
     backgroundColor: colors.surfaceAlt,
     borderRadius: radius.lg,
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  kicker: {
-    color: colors.onSurfaceVariant,
+  meterTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  heroRow: {
+  meterValueRow: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: spacing.sm,
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: radius.sm,
+    backgroundColor: colors.borderStrong,
+    overflow: "hidden",
+    marginTop: 4,
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: radius.sm,
+  },
+  meterFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginTop: 2,
   },
-  heroNumeral: {
-    color: colors.accent, // single ember hero metric
-    fontSize: 48,
-    lineHeight: 50,
-  },
-  heroNumeralMuted: {
-    color: colors.onSurface,
-    fontSize: 48,
-    lineHeight: 50,
-  },
-  heroUnit: {
-    color: colors.onSurfaceVariant,
-  },
-  metaText: {
+  kicker: {
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
   },
-  grid: {
+  splitCard: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  splitHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  splitToggle: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.full,
+    padding: 3,
+    gap: 2,
+  },
+  splitTab: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  splitTabActive: {
+    backgroundColor: colors.surfaceInverse,
+  },
+  stackedBar: {
+    flexDirection: "row",
+    height: 12,
+    borderRadius: radius.sm,
+    overflow: "hidden",
+    gap: 2,
+  },
+  barSeg: {
+    height: "100%",
+  },
+  legendRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  legendItem: {
+    gap: 3,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.full,
+  },
+  statsRow: {
     flexDirection: "row",
     gap: spacing.md,
   },
-  accentTile: {
-    flex: 1,
-    backgroundColor: colors.primary, // single lime tile on screen
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    minHeight: 138,
-    justifyContent: "space-between",
-  },
-  softTile: {
+  statTile: {
     flex: 1,
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    minHeight: 138,
-    justifyContent: "space-between",
+    gap: 6,
+    alignItems: "flex-start",
   },
-  tileHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  tileValueRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 4,
-    flexWrap: "wrap",
-  },
-  inverseCard: {
-    backgroundColor: colors.surfaceInverse,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
-    gap: spacing.sm,
-  },
-  inverseHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  breakdownCard: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
+  recentSection: {
     gap: spacing.md,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  row: {
+  recentHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  seeAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  emptyCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceInverse,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recentList: {
+    gap: spacing.sm,
+  },
+  recentRow: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  rowBody: {
+    flex: 1,
+    gap: 4,
+  },
+  metaTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  typeBadge: {
+    borderRadius: radius.full,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
 });

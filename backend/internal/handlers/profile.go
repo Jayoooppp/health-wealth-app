@@ -18,11 +18,16 @@ import (
 )
 
 type ProfileHandler struct {
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	dashboard *DashboardHandler
 }
 
-func NewProfileHandler(pool *pgxpool.Pool) *ProfileHandler {
-	return &ProfileHandler{pool: pool}
+func NewProfileHandler(pool *pgxpool.Pool, dash ...*DashboardHandler) *ProfileHandler {
+	var d *DashboardHandler
+	if len(dash) > 0 {
+		d = dash[0]
+	}
+	return &ProfileHandler{pool: pool, dashboard: d}
 }
 
 // GetMe returns the authenticated user's profile, baselines, and onboarding flag.
@@ -510,6 +515,19 @@ func (h *ProfileHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to reload updated profile")
 		return
+	}
+
+	// Regenerate cached projection copy when tone or relevant baselines change.
+	if h.dashboard != nil {
+		loc := loadLocation(profile.Timezone)
+		todayStr := time.Now().In(loc).Format("2006-01-02")
+		toneChanged := req.NotificationTone != nil && *req.NotificationTone != current.Profile.NotificationTone
+		if toneChanged || hasHealthUpdate {
+			h.dashboard.RefreshHealthCache(ctx, userID, todayStr)
+		}
+		if toneChanged || hasWealthUpdate {
+			h.dashboard.RefreshWealthCache(ctx, userID, todayStr)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, resp)

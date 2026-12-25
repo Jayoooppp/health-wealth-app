@@ -10,9 +10,11 @@ import { api } from "../api/client";
 import type {
   ExpenseLog,
   ExpenseTotals,
+  HealthDashboardResponse,
   MealLog,
   UpdateExpensePayload,
   UpdateMealPayload,
+  WealthDashboardResponse,
 } from "../types/api";
 import { useAuth } from "./AuthContext";
 
@@ -23,6 +25,8 @@ interface LogsContextValue {
   expenses: ExpenseLog[];
   expenseTotals: ExpenseTotals;
   currency: string;
+  healthDashboard: HealthDashboardResponse | null;
+  wealthDashboard: WealthDashboardResponse | null;
   loadingLogs: boolean;
   logsError: string | null;
   refreshLogs: () => Promise<void>;
@@ -50,6 +54,10 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
   const [expenses, setExpenses] = useState<ExpenseLog[]>([]);
   const [expenseTotals, setExpenseTotals] = useState<ExpenseTotals>(EMPTY_TOTALS);
   const [currency, setCurrency] = useState("INR");
+  const [healthDashboard, setHealthDashboard] =
+    useState<HealthDashboardResponse | null>(null);
+  const [wealthDashboard, setWealthDashboard] =
+    useState<WealthDashboardResponse | null>(null);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
 
@@ -58,9 +66,11 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
     setLoadingLogs(true);
     setLogsError(null);
     try {
-      const [mealsRes, expensesRes] = await Promise.all([
+      const [mealsRes, expensesRes, healthRes, wealthRes] = await Promise.all([
         api.getMeals(),
         api.getExpenses(),
+        api.getHealthDashboard().catch(() => null),
+        api.getWealthDashboard().catch(() => null),
       ]);
       setDateLabel(mealsRes.date || expensesRes.date);
       setMeals(mealsRes.meals);
@@ -70,6 +80,8 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       setCurrency(
         expensesRes.currency || me.wealth_baseline?.currency || "INR",
       );
+      if (healthRes) setHealthDashboard(healthRes);
+      if (wealthRes) setWealthDashboard(wealthRes);
     } catch (err) {
       setLogsError(
         err instanceof Error ? err.message : "Could not load today's logs.",
@@ -77,7 +89,13 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingLogs(false);
     }
-  }, [me?.onboarding_completed, me?.wealth_baseline?.currency]);
+  }, [
+    me?.onboarding_completed,
+    me?.wealth_baseline?.currency,
+    me?.user_profile.notification_tone,
+    me?.health_baseline?.updated_at,
+    me?.wealth_baseline?.updated_at,
+  ]);
 
   useEffect(() => {
     if (me?.onboarding_completed) {
@@ -87,6 +105,8 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       setTotalCalories(0);
       setExpenses([]);
       setExpenseTotals(EMPTY_TOTALS);
+      setHealthDashboard(null);
+      setWealthDashboard(null);
     }
   }, [me?.onboarding_completed, refreshLogs]);
 
@@ -130,6 +150,8 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       expenses,
       expenseTotals,
       currency,
+      healthDashboard,
+      wealthDashboard,
       loadingLogs,
       logsError,
       refreshLogs,
@@ -145,6 +167,8 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       expenses,
       expenseTotals,
       currency,
+      healthDashboard,
+      wealthDashboard,
       loadingLogs,
       logsError,
       refreshLogs,

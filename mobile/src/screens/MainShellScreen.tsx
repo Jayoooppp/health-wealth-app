@@ -41,6 +41,30 @@ interface MainShellScreenProps {
 
 const MAX_VOICE_SECONDS = 60;
 
+/**
+ * Read a local audio file URI into base64 using XMLHttpRequest + FileReader.
+ * Avoids Expo SDK 58 / RN 0.88 winter fetch(file://) Uint8Array corruption.
+ */
+function readLocalFileAsBase64(uri: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const idx = result.indexOf(",");
+        resolve(idx !== -1 ? result.slice(idx + 1) : result);
+      };
+      reader.onerror = () => reject(new Error("Failed to encode audio clip."));
+      reader.readAsDataURL(xhr.response as Blob);
+    };
+    xhr.onerror = () => reject(new Error("Failed to read recorded audio."));
+    xhr.responseType = "blob";
+    xhr.open("GET", uri, true);
+    xhr.send(null);
+  });
+}
+
 export function MainShellScreen({ me }: MainShellScreenProps) {
   const insets = useSafeAreaInsets();
   const { mode, setMode, activeTab, setActiveTab } = useMode();
@@ -132,12 +156,17 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
 
       setVoiceParsing(true);
       try {
+        const base64 = await readLocalFileAsBase64(uri);
+        if (!base64 || base64.length < 100) {
+          throw new Error("Recording was too short. Hold + a bit longer while speaking.");
+        }
         const draft = await api.parseLog({
           inputType: "audio",
           file: {
             uri,
             name: `voice-${Date.now()}.m4a`,
             type: "audio/mp4",
+            base64,
           },
         });
         setVoiceActive(false);
@@ -258,9 +287,19 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
   const renderContent = () => {
     if (activeTab === "dashboard") {
       return mode === "health" ? (
-        <HealthDashboard me={me} />
+        <HealthDashboard
+          me={me}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onSeeAll={() => setActiveTab("log")}
+          onOpenQuickLog={() => setQuickLogOpen(true)}
+        />
       ) : (
-        <WealthDashboard me={me} />
+        <WealthDashboard
+          me={me}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onSeeAll={() => setActiveTab("log")}
+          onOpenQuickLog={() => setQuickLogOpen(true)}
+        />
       );
     }
     if (activeTab === "log") {

@@ -4,6 +4,7 @@ import type {
   ConfirmLogResponse,
   ExpenseLog,
   ExpensesListResponse,
+  HealthDashboardResponse,
   MealLog,
   MealsListResponse,
   MeResponse,
@@ -13,6 +14,7 @@ import type {
   UpdateExpensePayload,
   UpdateMealPayload,
   UpdateSettingsPayload,
+  WealthDashboardResponse,
 } from "../types/api";
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
@@ -315,4 +317,15 @@ export const api = {
     request<{ deleted: string }>(`/api/expenses/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+
+  // Phase 3 — Live Mirrored Dashboards (cached AI copy + deterministic math)
+  getHealthDashboard: (date?: string) => {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+    return request<HealthDashboardResponse>(`/api/dashboard/health${qs}`);
+  },
+
+  getWealthDashboard: (date?: string) => {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+    return request<WealthDashboardResponse>(`/api/dashboard/wealth${qs}`);
+  },
 };

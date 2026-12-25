@@ -15,6 +15,7 @@ import (
 	"health-wealth/backend/internal/ai"
 	"health-wealth/backend/internal/middleware"
 	"health-wealth/backend/internal/models"
+	"health-wealth/backend/internal/projection"
 )
 
 type mockAnalyzer struct {
@@ -28,6 +29,14 @@ func (m *mockAnalyzer) ParseLogInput(_ context.Context, input ai.ParseInput) (*m
 	m.called = true
 	m.lastInput = input
 	return m.resp, m.err
+}
+
+func (m *mockAnalyzer) GenerateHealthProjectionCopy(_ context.Context, _ projection.HealthStats, _ string) (*models.ProjectionCopy, error) {
+	return nil, nil
+}
+
+func (m *mockAnalyzer) GenerateWealthProjectionCopy(_ context.Context, _ projection.WealthStats, _ string) (*models.ProjectionCopy, error) {
+	return nil, nil
 }
 
 func makeAuthRequest(t *testing.T, method, target string, body *bytes.Buffer, contentType string) *http.Request {
@@ -74,7 +83,7 @@ func TestLogsHandler_ParseWithMockAI(t *testing.T) {
 		},
 	}
 
-	h := NewLogsHandler(nil, mock, nil)
+	h := NewLogsHandler(nil, mock, nil, nil)
 	auth := middleware.NewSupabaseAuth("", "test-secret-for-handler-tests")
 	srv := auth.RequireAuth(http.HandlerFunc(h.Parse))
 
@@ -112,7 +121,7 @@ func TestLogsHandler_ParseWithMockAI(t *testing.T) {
 
 func TestLogsHandler_ParseRejectsMissingAudioFile(t *testing.T) {
 	mock := &mockAnalyzer{}
-	h := NewLogsHandler(nil, mock, nil)
+	h := NewLogsHandler(nil, mock, nil, nil)
 	auth := middleware.NewSupabaseAuth("", "test-secret-for-handler-tests")
 	srv := auth.RequireAuth(http.HandlerFunc(h.Parse))
 

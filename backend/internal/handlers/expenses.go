@@ -19,11 +19,12 @@ import (
 )
 
 type ExpensesHandler struct {
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	dashboard *DashboardHandler
 }
 
-func NewExpensesHandler(pool *pgxpool.Pool) *ExpensesHandler {
-	return &ExpensesHandler{pool: pool}
+func NewExpensesHandler(pool *pgxpool.Pool, dash *DashboardHandler) *ExpensesHandler {
+	return &ExpensesHandler{pool: pool, dashboard: dash}
 }
 
 // List handles GET /api/expenses?date=YYYY-MM-DD.
@@ -200,6 +201,10 @@ func (h *ExpensesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.dashboard != nil {
+		h.dashboard.RefreshWealthCache(ctx, userID, summaryDate)
+	}
+
 	writeJSON(w, http.StatusOK, current)
 }
 
@@ -268,6 +273,10 @@ func (h *ExpensesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(ctx); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to commit expense deletion")
 		return
+	}
+
+	if h.dashboard != nil {
+		h.dashboard.RefreshWealthCache(ctx, userID, summaryDate)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"deleted": expenseID})

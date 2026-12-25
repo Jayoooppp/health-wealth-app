@@ -24,16 +24,18 @@ import (
 const maxUploadBytes = 5 << 20 // 5 MB strict cap
 
 type LogsHandler struct {
-	pool     *pgxpool.Pool
-	analyzer ai.AIAnalyzer
-	storage  storage.PhotoStorage
+	pool      *pgxpool.Pool
+	analyzer  ai.AIAnalyzer
+	storage   storage.PhotoStorage
+	dashboard *DashboardHandler
 }
 
-func NewLogsHandler(pool *pgxpool.Pool, analyzer ai.AIAnalyzer, photoStorage storage.PhotoStorage) *LogsHandler {
+func NewLogsHandler(pool *pgxpool.Pool, analyzer ai.AIAnalyzer, photoStorage storage.PhotoStorage, dash *DashboardHandler) *LogsHandler {
 	return &LogsHandler{
-		pool:     pool,
-		analyzer: analyzer,
-		storage:  photoStorage,
+		pool:      pool,
+		analyzer:  analyzer,
+		storage:   photoStorage,
+		dashboard: dash,
 	}
 }
 
@@ -331,6 +333,16 @@ func (h *LogsHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	if persistedMeal != nil && persistedMeal.PhotoStoragePath != nil && h.storage != nil {
 		if signed, err := h.storage.GetSignedURL(ctx, *persistedMeal.PhotoStoragePath); err == nil && signed != "" {
 			persistedMeal.PhotoURL = &signed
+		}
+	}
+
+	// Refresh cached projection copy only for the affected pillar(s).
+	if h.dashboard != nil {
+		if persistedMeal != nil {
+			h.dashboard.RefreshHealthCache(ctx, userID, summaryDate)
+		}
+		if len(persistedExpenses) > 0 {
+			h.dashboard.RefreshWealthCache(ctx, userID, summaryDate)
 		}
 	}
 

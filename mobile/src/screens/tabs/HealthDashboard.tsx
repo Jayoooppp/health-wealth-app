@@ -1,189 +1,293 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { Clock, Flame, Footprints, Target } from "lucide-react-native";
-import { colors, radius, spacing, typography } from "../../theme/tokens";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import {
+  ArrowRight,
+  Clock,
+  Flame,
+  Footprints,
+  Sparkles,
+  Utensils,
+} from "lucide-react-native";
 import { useLogs } from "../../context/LogsContext";
+import { colors, radius, spacing, typography } from "../../theme/tokens";
 import type { MeResponse } from "../../types/api";
 
 interface HealthDashboardProps {
   me: MeResponse;
+  onOpenSettings: () => void;
+  onSeeAll: () => void;
+  onOpenQuickLog: () => void;
 }
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  sedentary: "Sedentary",
-  lightly_active: "Lightly Active",
-  moderately_active: "Moderate",
-  very_active: "Very Active",
-};
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
-export function HealthDashboard({ me }: HealthDashboardProps) {
-  const { totalCalories, meals } = useLogs();
+export function HealthDashboard({
+  me,
+  onOpenSettings,
+  onSeeAll,
+  onOpenQuickLog,
+}: HealthDashboardProps) {
+  const { healthDashboard, meals, totalCalories } = useLogs();
   const hb = me.health_baseline;
-  const toneLabel =
-    me.user_profile.notification_tone === "playful_roast"
-      ? "PLAYFUL ROAST"
-      : "GENTLE COACH";
 
-  const weightDiff = hb ? Number((hb.target_weight_kg - hb.weight_kg).toFixed(1)) : 0;
-  const remaining = hb ? hb.daily_calorie_target - totalCalories : 0;
-  const isOverCalories = hb != null && totalCalories > hb.daily_calorie_target;
+  const calIn = healthDashboard?.metrics.calories_in ?? totalCalories;
+  const target =
+    healthDashboard?.metrics.daily_calorie_target ??
+    hb?.daily_calorie_target ??
+    2000;
+  const bmr =
+    healthDashboard?.metrics.calories_burned_bmr ?? hb?.bmr_calories ?? 0;
+  const activeBurn = healthDashboard?.metrics.calories_burned_active ?? 0;
+  const totalBurn =
+    healthDashboard?.metrics.total_calories_burned ?? bmr + activeBurn;
+  const remaining = target - calIn;
+  const ratio =
+    healthDashboard?.metrics.intake_to_burn_ratio ??
+    (totalBurn > 0 ? Number((calIn / totalBurn).toFixed(2)) : 0);
+  const steps = healthDashboard?.metrics.steps ?? 0;
+  const isOver = target > 0 && calIn > target;
+  const progressPct =
+    target > 0 ? Math.min(100, Math.round((calIn / target) * 100)) : 0;
+
+  const tone = healthDashboard?.tone ?? me.user_profile.notification_tone;
+  const toneLabel = tone === "playful_roast" ? "Playful Roast" : "Gentle Coach";
+
+  const copy = healthDashboard?.copy ?? {
+    headline: "Fresh day, blank slate",
+    body: `You have ${target.toLocaleString("en-US")} kcal planned today. Log your first meal to unlock your projection.`,
+    badge_label: "Ready",
+    mood: "chill",
+    tone,
+  };
+
+  const proj = healthDashboard?.projection;
+  const weightKg = healthDashboard?.metrics.weight_kg ?? hb?.weight_kg ?? 0;
+  const proj30d = proj?.projected_weight_30d_kg ?? weightKg;
+  const recentMeals = healthDashboard?.recent_meals ?? meals.slice(-3).reverse();
+  const streakDays = healthDashboard?.streak_days ?? 0;
+  const nextMeal = healthDashboard?.next_meal_slot;
+
+  const badgeColor =
+    copy.mood === "alert"
+      ? colors.accent
+      : copy.mood === "hype"
+      ? colors.primary
+      : "rgba(244,242,236,0.16)";
+  const badgeTextColor =
+    copy.mood === "alert" || copy.mood === "hype"
+      ? colors.onPrimary
+      : colors.onInverse;
 
   return (
     <View style={styles.container}>
-      {/* Hero Metric Card — single ember numeral on screen per style.md */}
+      {/* 1. Top Hero Card — "Future You" Projection Card (Mirrored) */}
       <View style={styles.heroCard}>
-        <Text style={[typography.labelUppercase, styles.kicker]}>
-          DAILY CALORIE TARGET
-        </Text>
-        <View style={styles.heroRow}>
-          <Text
-            style={[
-              typography.displayXl,
-              isOverCalories ? styles.heroNumeralMuted : styles.heroNumeral,
+        <View style={styles.heroTopRow}>
+          <View style={[styles.moodBadge, { backgroundColor: badgeColor }]}>
+            <Sparkles size={11} strokeWidth={2.2} color={badgeTextColor} />
+            <Text style={[typography.caption, { color: badgeTextColor }]}>
+              {copy.badge_label.toUpperCase()}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={onOpenSettings}
+            style={({ pressed }) => [
+              styles.tonePill,
+              pressed && { opacity: 0.78 },
             ]}
           >
-            {hb ? hb.daily_calorie_target.toLocaleString("en-US") : "—"}
-          </Text>
-          <Text style={[typography.headlineSm, styles.heroUnit]}>kcal / day</Text>
-        </View>
-        <View style={styles.heroMetaRow}>
-          <View style={styles.inlineMeta}>
-            <Flame size={14} strokeWidth={2} color={colors.onSurfaceVariant} />
-            <Text style={[typography.bodySm, styles.metaText]}>
-              BMR{" "}
-              <Text style={styles.metaBold}>
-                {hb ? hb.bmr_calories.toLocaleString("en-US") : "—"}
-              </Text>{" "}
-              kcal
+            <Text style={[typography.caption, { color: colors.onInverse }]}>
+              {toneLabel.toUpperCase()}
             </Text>
-          </View>
-          <View style={styles.metaDivider} />
-          <Text style={[typography.bodySm, styles.metaText]}>
-            {hb ? ACTIVITY_LABELS[hb.activity_level] ?? hb.activity_level : "—"}
-          </Text>
-        </View>
-      </View>
-
-      {/* 2-column stat tiles — single lime tile per screen per style.md */}
-      <View style={styles.grid}>
-        <View style={styles.accentTile}>
-          <View style={styles.tileHeader}>
-            <Target size={18} strokeWidth={2} color={colors.onPrimary} />
-            <Text style={[typography.labelUppercase, { color: "rgba(14,15,12,0.6)" }]}>
-              GOAL
-            </Text>
-          </View>
-          <View>
-            <View style={styles.tileValueRow}>
-              <Text style={[typography.displayMd, { color: colors.onPrimary }]}>
-                {hb ? hb.target_weight_kg : "—"}
-              </Text>
-              <Text style={[typography.labelMd, { color: "rgba(14,15,12,0.55)" }]}>
-                kg
-              </Text>
-            </View>
-            <Text style={[typography.bodySm, { color: "rgba(14,15,12,0.65)", marginTop: 4 }]}>
-              {hb
-                ? weightDiff === 0
-                  ? "Maintain weight"
-                  : `${weightDiff > 0 ? "+" : ""}${weightDiff} kg from ${hb.weight_kg}`
-                : "Not set"}
-            </Text>
-          </View>
+          </Pressable>
         </View>
 
-        <View style={styles.softTile}>
-          <View style={styles.tileHeader}>
-            <Footprints size={18} strokeWidth={2} color={colors.onSurface} />
-            <Text style={[typography.labelUppercase, styles.kicker]}>
-              TODAY
-            </Text>
-          </View>
-          <View>
-            <View style={styles.tileValueRow}>
-              <Text
-                style={[
-                  typography.displayMd,
-                  { color: isOverCalories ? colors.accent : colors.onSurface },
-                ]}
-              >
-                {totalCalories.toLocaleString("en-US")}
-              </Text>
-              <Text style={[typography.labelMd, { color: colors.onSurfaceVariant }]}>
-                kcal in
-              </Text>
-            </View>
-            <Text
-              style={[
-                typography.bodySm,
-                styles.metaText,
-                { marginTop: 4 },
-                isOverCalories && { color: colors.accent },
-              ]}
-            >
-              {meals.length === 0
-                ? "Tap + to log your first meal"
-                : `${meals.length} ${meals.length === 1 ? "meal" : "meals"} · ${
-                    remaining >= 0 ? `${remaining} left` : `${Math.abs(remaining)} over`
-                  }`}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Dark Feature Card (one ink card per screen) */}
-      <View style={styles.inverseCard}>
-        <View style={styles.inverseHeader}>
-          <Text style={[typography.labelUppercase, { color: "rgba(244,242,236,0.6)" }]}>
-            {toneLabel}
-          </Text>
-          <Text style={[typography.labelUppercase, { color: colors.primary }]}>
-            PHASE 3
-          </Text>
-        </View>
-        <Text style={[typography.headlineMd, { color: colors.onInverse }]}>
-          Your baselines are locked in.
+        <Text style={[typography.headlineMd, styles.heroHeadline]}>
+          {copy.headline}
         </Text>
-        <Text style={[typography.bodySm, { color: "rgba(244,242,236,0.68)" }]}>
-          Once meal and workout logging go live, this card will display your
-          live intake-to-burn ratio and playful Future You projection.
-        </Text>
+        <Text style={[typography.bodyMd, styles.heroBody]}>{copy.body}</Text>
+
+        <View style={styles.heroDivider} />
+
+        <View style={styles.heroCalloutRow}>
+          <View style={{ gap: 2 }}>
+            <Text style={[typography.caption, styles.heroMuted]}>
+              {proj?.days_to_target_weight
+                ? "TARGET PACE"
+                : "30-DAY TRAJECTORY"}
+            </Text>
+            <Text style={[typography.numeralMd, styles.heroCalloutValue]}>
+              {proj?.days_to_target_weight
+                ? `~${proj.days_to_target_weight} days to goal`
+                : `${weightKg.toFixed(1)} → ${proj30d.toFixed(1)} kg`}
+            </Text>
+          </View>
+          <View style={styles.ratioPill}>
+            <Text style={[typography.caption, styles.heroMuted]}>RATIO</Text>
+            <Text style={[typography.numeralSm, { color: colors.primary }]}>
+              {ratio.toFixed(2)}×
+            </Text>
+          </View>
+        </View>
       </View>
 
-      {/* Meal Schedule Strip */}
-      <View style={styles.scheduleCard}>
-        <View style={styles.scheduleHeader}>
+      {/* 2. Today's Calorie Meter & Progress */}
+      <View style={styles.meterCard}>
+        <View style={styles.meterTop}>
+          <Text style={[typography.labelUppercase, styles.kicker]}>
+            TODAY · CALORIES
+          </Text>
+          <Text style={[typography.labelSm, styles.kicker]}>
+            Burn {totalBurn.toLocaleString("en-US")} kcal
+          </Text>
+        </View>
+
+        <View style={styles.meterValueRow}>
+          <Text
+            style={[
+              typography.displayMd,
+              { color: isOver ? colors.accent : colors.onSurface },
+            ]}
+          >
+            {calIn.toLocaleString("en-US")}
+          </Text>
+          <Text style={[typography.headlineSm, styles.kicker]}>
+            kcal in / {target.toLocaleString("en-US")}
+          </Text>
+        </View>
+
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${progressPct}%`,
+                backgroundColor: isOver ? colors.accent : colors.surfaceInverse,
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.meterFooter}>
+          <Text
+            style={[
+              typography.bodySm,
+              isOver ? { color: colors.accent } : styles.kicker,
+            ]}
+          >
+            {remaining >= 0
+              ? `${remaining.toLocaleString("en-US")} kcal remaining`
+              : `${Math.abs(remaining).toLocaleString("en-US")} kcal over target`}
+          </Text>
+          <Text style={[typography.bodySm, styles.kicker]}>
+            BMR {bmr.toLocaleString("en-US")} + Act {activeBurn}
+          </Text>
+        </View>
+      </View>
+
+      {/* 3. Compact 3-Column Stat Tiles */}
+      <View style={styles.statsRow}>
+        <View style={styles.statTile}>
+          <Flame size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+            {streakDays}d
+          </Text>
+          <Text style={[typography.caption, styles.kicker]}>STREAK</Text>
+        </View>
+
+        <View style={styles.statTile}>
+          <Clock size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+            {nextMeal?.time ?? hb?.lunch_time ?? "13:00"}
+          </Text>
+          <Text style={[typography.caption, styles.kicker]}>
+            {(nextMeal?.label ?? "Next").toUpperCase()}
+          </Text>
+        </View>
+
+        <View style={styles.statTile}>
+          <Footprints size={16} strokeWidth={2} color={colors.onSurface} />
+          <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+            {steps.toLocaleString("en-US")}
+          </Text>
+          <Text style={[typography.caption, styles.kicker]}>STEPS</Text>
+        </View>
+      </View>
+
+      {/* 4. Today's Recent Activity */}
+      <View style={styles.recentSection}>
+        <View style={styles.recentHeader}>
           <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
-            Meal Schedule
+            Recent Meals
           </Text>
-          <View style={styles.inlineMeta}>
-            <Clock size={14} strokeWidth={2} color={colors.onSurfaceVariant} />
-            <Text style={[typography.labelSm, styles.metaText]}>
-              Active {me.user_profile.active_hours_start}–{me.user_profile.active_hours_end}
+          <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              See all
             </Text>
-          </View>
+            <ArrowRight size={14} strokeWidth={2} color={colors.onSurface} />
+          </Pressable>
         </View>
-        <View style={styles.divider} />
-        <View style={styles.stripRow}>
-          <View style={styles.stripItem}>
-            <Text style={[typography.caption, styles.kicker]}>BREAKFAST</Text>
-            <Text style={[typography.numeralSm, styles.stripVal]}>
-              {hb?.breakfast_time ?? "08:30"}
-            </Text>
+
+        {recentMeals.length === 0 ? (
+          <Pressable onPress={onOpenQuickLog} style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Utensils size={18} strokeWidth={2} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[typography.cardTitle, { color: colors.onSurface }]}>
+                No meals logged today
+              </Text>
+              <Text style={[typography.bodySm, styles.kicker]}>
+                Tap or hold + to log a photo, note, or voice memo.
+              </Text>
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.recentList}>
+            {recentMeals.map((m) => (
+              <Pressable key={m.id} onPress={onSeeAll} style={styles.recentRow}>
+                <View style={styles.thumbWrap}>
+                  {m.photo_url ? (
+                    <Image
+                      source={{ uri: m.photo_url }}
+                      style={styles.thumb}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <Utensils
+                      size={18}
+                      strokeWidth={1.8}
+                      color="rgba(244,242,236,0.55)"
+                    />
+                  )}
+                </View>
+                <View style={styles.rowBody}>
+                  <Text style={[typography.caption, styles.kicker]}>
+                    {m.meal_type.toUpperCase()} · {formatTime(m.logged_at)}
+                  </Text>
+                  <Text
+                    style={[typography.cardTitle, { color: colors.onSurface }]}
+                    numberOfLines={1}
+                  >
+                    {m.items.length > 0
+                      ? m.items.map((i) => i.name).join(", ")
+                      : `${m.meal_type} meal`}
+                  </Text>
+                </View>
+                <Text style={[typography.numeralSm, { color: colors.onSurface }]}>
+                  {m.total_calories}
+                  <Text style={[typography.caption, styles.kicker]}> kcal</Text>
+                </Text>
+              </Pressable>
+            ))}
           </View>
-          <View style={styles.stripItem}>
-            <Text style={[typography.caption, styles.kicker]}>LUNCH</Text>
-            <Text style={[typography.numeralSm, styles.stripVal]}>
-              {hb?.lunch_time ?? "13:00"}
-            </Text>
-          </View>
-          <View style={styles.stripItem}>
-            <Text style={[typography.caption, styles.kicker]}>DINNER</Text>
-            <Text style={[typography.numeralSm, styles.stripVal]}>
-              {hb?.dinner_time ?? "20:00"}
-            </Text>
-          </View>
-        </View>
+        )}
       </View>
     </View>
   );
@@ -194,117 +298,163 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   heroCard: {
+    backgroundColor: colors.surfaceInverse,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  moodBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  tonePill: {
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "rgba(244,242,236,0.12)",
+  },
+  heroHeadline: {
+    color: colors.onInverse,
+    fontSize: 21,
+    lineHeight: 25,
+  },
+  heroBody: {
+    color: "rgba(244,242,236,0.74)",
+  },
+  heroDivider: {
+    height: 1,
+    backgroundColor: "rgba(244,242,236,0.14)",
+  },
+  heroCalloutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  heroMuted: {
+    color: "rgba(244,242,236,0.52)",
+  },
+  heroCalloutValue: {
+    color: colors.onInverse,
+    fontSize: 22,
+  },
+  ratioPill: {
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  meterCard: {
     backgroundColor: colors.surfaceAlt,
     borderRadius: radius.lg,
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  kicker: {
-    color: colors.onSurfaceVariant,
+  meterTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  heroRow: {
+  meterValueRow: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: spacing.sm,
+    flexWrap: "wrap",
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: radius.sm,
+    backgroundColor: colors.borderStrong,
+    overflow: "hidden",
+    marginTop: 4,
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: radius.sm,
+  },
+  meterFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginTop: 2,
   },
-  heroNumeral: {
-    color: colors.accent, // single ember hero metric
-  },
-  heroNumeralMuted: {
-    color: colors.onSurface,
-  },
-  heroUnit: {
-    color: colors.onSurfaceVariant,
-  },
-  heroMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    marginTop: spacing.xs,
-  },
-  inlineMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  metaText: {
+  kicker: {
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
   },
-  metaBold: {
-    color: colors.onSurface,
-    fontFamily: typography.labelMd.fontFamily,
-  },
-  metaDivider: {
-    width: 1,
-    height: 12,
-    backgroundColor: colors.border,
-  },
-  grid: {
+  statsRow: {
     flexDirection: "row",
     gap: spacing.md,
   },
-  accentTile: {
-    flex: 1,
-    backgroundColor: colors.primary, // single lime tile on screen
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    minHeight: 142,
-    justifyContent: "space-between",
-  },
-  softTile: {
+  statTile: {
     flex: 1,
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    minHeight: 142,
-    justifyContent: "space-between",
+    gap: 6,
+    alignItems: "flex-start",
   },
-  tileHeader: {
+  recentSection: {
+    gap: spacing.md,
+  },
+  recentHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  tileValueRow: {
+  seeAllBtn: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 4,
   },
-  inverseCard: {
-    backgroundColor: colors.surfaceInverse,
+  emptyCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
-    padding: spacing.xl,
+    padding: spacing.lg,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceInverse,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recentList: {
     gap: spacing.sm,
   },
-  inverseHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  scheduleCard: {
-    backgroundColor: colors.surfaceAlt,
+  recentRow: {
+    backgroundColor: colors.surfaceRaised,
     borderRadius: radius.lg,
-    padding: spacing.xl,
-  },
-  scheduleHeader: {
+    padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.lg,
+  thumbWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceInverse,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stripRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  thumb: {
+    width: "100%",
+    height: "100%",
   },
-  stripItem: {
-    gap: 6,
-  },
-  stripVal: {
-    color: colors.onSurface,
+  rowBody: {
+    flex: 1,
+    gap: 3,
   },
 });
