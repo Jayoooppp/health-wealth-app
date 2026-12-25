@@ -1,79 +1,144 @@
 import React from "react";
-import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
-  ActivityIndicator,
-  Button,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+  useFonts,
+  SpaceGrotesk_600SemiBold,
+  SpaceGrotesk_700Bold,
+} from "@expo-google-fonts/space-grotesk";
+import { Inter_400Regular, Inter_500Medium } from "@expo-google-fonts/inter";
+import { Button } from "./src/components/Button";
+import { AuthProvider, useAuth } from "./src/context/AuthContext";
+import { ModeProvider } from "./src/context/ModeContext";
+import { AuthScreen } from "./src/screens/AuthScreen";
+import { MainShellScreen } from "./src/screens/MainShellScreen";
+import { OnboardingScreen } from "./src/screens/OnboardingScreen";
+import { colors, radius, spacing, typography } from "./src/theme/tokens";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://192.168.1.XX:8080";
+function RootGate() {
+  const { session, me, initializing, loadingMe, meError, refreshMe, signOut } =
+    useAuth();
+
+  if (initializing || (session && !me && loadingMe)) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="small" color={colors.onSurface} />
+        <Text style={[typography.labelUppercase, styles.loadingLabel]}>
+          LOADING PROFILE
+        </Text>
+      </View>
+    );
+  }
+
+  // Unauthenticated -> Auth screens
+  if (!session) {
+    return <AuthScreen />;
+  }
+
+  // Authenticated, but Go API failed to load /api/me
+  if (!me && meError) {
+    return (
+      <View style={styles.center}>
+        <View style={styles.errorCard}>
+          <Text style={[typography.labelUppercase, { color: colors.accent }]}>
+            CONNECTION ERROR
+          </Text>
+          <Text style={[typography.headlineMd, { color: colors.onSurface }]}>
+            Could not reach your backend
+          </Text>
+          <Text style={[typography.bodySm, { color: colors.onSurfaceVariant }]}>
+            {meError}
+          </Text>
+          <View style={styles.errorActions}>
+            <Button
+              label="Retry"
+              onPress={() => {
+                void refreshMe();
+              }}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Sign Out"
+              variant="secondary"
+              onPress={() => {
+                void signOut();
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  if (!me) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="small" color={colors.onSurface} />
+      </View>
+    );
+  }
+
+  // Authenticated + onboarding incomplete -> 3-step wizard
+  if (!me.onboarding_completed) {
+    return <OnboardingScreen />;
+  }
+
+  // Authenticated + onboarded -> Mirrored 4-tab shell
+  return <MainShellScreen me={me} />;
+}
 
 export default function App() {
-  const [message, setMessage] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [fontsLoaded] = useFonts({
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+  });
 
-  const fetchHello = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`${API_URL}/api/hello`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: { message: string } = await res.json();
-      setMessage(data.message);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not reach Go backend",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchHello();
-  }, []);
+  if (!fontsLoaded) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="small" color={colors.onSurface} />
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Health & Wealth</Text>
-      <Text style={styles.subtitle}>Hello World (React Native + Expo)</Text>
-
-      <View style={styles.card}>
-        {loading ? (
-          <ActivityIndicator size="small" />
-        ) : error ? (
-          <Text style={styles.error}>Backend Error: {error}</Text>
-        ) : (
-          <Text style={styles.success}>{message}</Text>
-        )}
-      </View>
-
-      <Button title="Ping Go Backend Again" onPress={fetchHello} />
-    </View>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <ModeProvider>
+          <StatusBar style="dark" />
+          <RootGate />
+        </ModeProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  center: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
+    paddingHorizontal: spacing.gutter,
+    gap: spacing.md,
   },
-  title: { fontSize: 28, fontWeight: "700", marginBottom: 6 },
-  subtitle: { fontSize: 16, color: "#666", marginBottom: 24 },
-  card: {
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: "#f4f4f5",
-    marginBottom: 20,
-    minWidth: "80%",
-    alignItems: "center",
+  loadingLabel: {
+    color: colors.onSurfaceVariant,
   },
-  success: { fontSize: 16, fontWeight: "600", color: "#15803d" },
-  error: { fontSize: 14, color: "#b91c1c", textAlign: "center" },
+  errorCard: {
+    width: "100%",
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  errorActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    marginTop: spacing.xs,
+  },
 });
