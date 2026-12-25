@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Clock, Flame, Footprints, Target } from "lucide-react-native";
 import { colors, radius, spacing, typography } from "../../theme/tokens";
+import { useLogs } from "../../context/LogsContext";
 import type { MeResponse } from "../../types/api";
 
 interface HealthDashboardProps {
@@ -16,6 +17,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 };
 
 export function HealthDashboard({ me }: HealthDashboardProps) {
+  const { totalCalories, meals } = useLogs();
   const hb = me.health_baseline;
   const toneLabel =
     me.user_profile.notification_tone === "playful_roast"
@@ -23,6 +25,7 @@ export function HealthDashboard({ me }: HealthDashboardProps) {
       : "GENTLE COACH";
 
   const weightDiff = hb ? Number((hb.target_weight_kg - hb.weight_kg).toFixed(1)) : 0;
+  const remaining = hb ? hb.daily_calorie_target - totalCalories : 0;
 
   return (
     <View style={styles.container}>
@@ -93,14 +96,18 @@ export function HealthDashboard({ me }: HealthDashboardProps) {
           <View>
             <View style={styles.tileValueRow}>
               <Text style={[typography.displayMd, { color: colors.onSurface }]}>
-                0
+                {totalCalories.toLocaleString("en-US")}
               </Text>
               <Text style={[typography.labelMd, { color: colors.onSurfaceVariant }]}>
                 kcal in
               </Text>
             </View>
             <Text style={[typography.bodySm, styles.metaText, { marginTop: 4 }]}>
-              Meal logging unlocks Phase 2
+              {meals.length === 0
+                ? "Tap + to log your first meal"
+                : `${meals.length} ${meals.length === 1 ? "meal" : "meals"} · ${
+                    remaining >= 0 ? `${remaining} left` : `${Math.abs(remaining)} over`
+                  }`}
             </Text>
           </View>
         </View>

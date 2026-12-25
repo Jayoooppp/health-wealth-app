@@ -13,10 +13,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
+	"health-wealth/backend/internal/ai"
 	"health-wealth/backend/internal/config"
 	"health-wealth/backend/internal/db"
 	"health-wealth/backend/internal/handlers"
 	"health-wealth/backend/internal/middleware"
+	"health-wealth/backend/internal/storage"
 )
 
 func main() {
@@ -32,9 +34,47 @@ func main() {
 	}
 	defer pool.Close()
 
+	// Phase 2: Optional Gemini AI analyzer (gracefully degrades if key is unset).
+	var analyzer ai.AIAnalyzer
+	if cfg.GeminiAPIKey != "" {
+		g, err := ai.NewGeminiAnalyzer(ctx, cfg.GeminiAPIKey, cfg.GeminiModel)
+		if err != nil {
+			log.Printf("warning: Gemini analyzer disabled: %v", err)
+		} else {
+			analyzer = g
+			log.Printf("Gemini AI analyzer enabled (model: %s)", cfg.GeminiModel)
+		}
+	} else {
+		log.Println("warning: GEMINI_API_KEY not set; /api/logs/parse will return 503 until configured")
+	}
+
+	// Phase 2: Optional Supabase S3 private photo storage.
+	var photoStorage storage.PhotoStorage
+	if cfg.SupabaseS3Endpoint != "" && cfg.SupabaseS3AccessKeyID != "" && cfg.SupabaseS3SecretAccessKey != "" {
+		s3Store, err := storage.NewS3PhotoStorage(
+			ctx,
+			cfg.SupabaseS3Endpoint,
+			cfg.SupabaseS3Region,
+			cfg.SupabaseS3AccessKeyID,
+			cfg.SupabaseS3SecretAccessKey,
+			cfg.SupabaseStorageBucket,
+		)
+		if err != nil {
+			log.Printf("warning: S3 photo storage disabled: %v", err)
+		} else {
+			photoStorage = s3Store
+			log.Printf("Supabase S3 photo storage enabled (bucket: %s)", cfg.SupabaseStorageBucket)
+		}
+	} else {
+		log.Println("warning: SUPABASE_S3_* not set; meal photos will not be persisted until configured")
+	}
+
 	auth := middleware.NewSupabaseAuth(cfg.SupabaseURL, cfg.SupabaseJWTSecret)
 	healthHandler := handlers.NewHealthHandler(pool)
 	profileHandler := handlers.NewProfileHandler(pool)
+	logsHandler := handlers.NewLogsHandler(pool, analyzer, photoStorage)
+	mealsHandler := handlers.NewMealsHandler(pool, photoStorage)
+	expensesHandler := handlers.NewExpensesHandler(pool)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -50,17 +90,33 @@ func main() {
 		// Protected routes (Supabase JWT required)
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAuth)
+
+			// Phase 1: Profile & Onboarding
 			r.Get("/me", profileHandler.GetMe)
 			r.Post("/onboarding", profileHandler.CompleteOnboarding)
 			r.Patch("/profile/settings", profileHandler.UpdateSettings)
+
+			// Phase 2: Multimodal Parsing & Atomic Confirmation
+			r.Post("/logs/parse", logsHandler.Parse)
+			r.Post("/logs/confirm", logsHandler.Confirm)
+
+			// Phase 2: Food CRUD
+			r.Get("/meals", mealsHandler.List)
+			r.Patch("/meals/{id}", mealsHandler.Update)
+			r.Delete("/meals/{id}", mealsHandler.Delete)
+
+			// Phase 2: Expenses CRUD
+			r.Get("/expenses", expensesHandler.List)
+			r.Patch("/expenses/{id}", expensesHandler.Update)
+			r.Delete("/expenses/{id}", expensesHandler.Delete)
 		})
 	})
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
 		Handler:      r,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 45 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 

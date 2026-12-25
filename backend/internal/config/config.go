@@ -13,6 +13,17 @@ type Config struct {
 	DatabaseURL       string
 	SupabaseURL       string
 	SupabaseJWTSecret string
+
+	// Phase 2 — Gemini AI
+	GeminiAPIKey string
+	GeminiModel  string
+
+	// Phase 2 — Supabase Storage (S3-compatible API)
+	SupabaseS3Endpoint        string
+	SupabaseS3Region          string
+	SupabaseS3AccessKeyID     string
+	SupabaseS3SecretAccessKey string
+	SupabaseStorageBucket     string
 }
 
 func Load() (*Config, error) {
@@ -24,11 +35,35 @@ func Load() (*Config, error) {
 		port = "8080"
 	}
 
+	geminiModel := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
+	if geminiModel == "" {
+		geminiModel = "gemini-2.5-flash"
+	}
+
+	bucket := strings.TrimSpace(os.Getenv("SUPABASE_STORAGE_BUCKET"))
+	if bucket == "" {
+		bucket = "meal-photos"
+	}
+
+	s3Region := strings.TrimSpace(os.Getenv("SUPABASE_S3_REGION"))
+	if s3Region == "" {
+		s3Region = "us-east-1"
+	}
+
 	cfg := &Config{
 		Port:              port,
 		DatabaseURL:       strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		SupabaseURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_URL")), "/"),
 		SupabaseJWTSecret: strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET")),
+
+		GeminiAPIKey: strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
+		GeminiModel:  geminiModel,
+
+		SupabaseS3Endpoint:        strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_S3_ENDPOINT")), "/"),
+		SupabaseS3Region:          s3Region,
+		SupabaseS3AccessKeyID:     strings.TrimSpace(os.Getenv("SUPABASE_S3_ACCESS_KEY_ID")),
+		SupabaseS3SecretAccessKey: strings.TrimSpace(os.Getenv("SUPABASE_S3_SECRET_ACCESS_KEY")),
+		SupabaseStorageBucket:     bucket,
 	}
 
 	if cfg.DatabaseURL == "" {

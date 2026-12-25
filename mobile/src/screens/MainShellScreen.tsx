@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -8,16 +10,27 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { User } from "lucide-react-native";
+import {
+  AudioModule,
+  RecordingPresets,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from "expo-audio";
+import { Check, User } from "lucide-react-native";
+import { api, type FileAttachment } from "../api/client";
+import { ConfirmationModal } from "../components/ConfirmationModal";
 import { FloatingTabBar } from "../components/FloatingTabBar";
 import { QuickLogSheet } from "../components/QuickLogSheet";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { VoiceOverlay } from "../components/VoiceOverlay";
 import { useAuth } from "../context/AuthContext";
+import { useLogs } from "../context/LogsContext";
 import { useMode } from "../context/ModeContext";
 import { colors, radius, spacing, typography } from "../theme/tokens";
-import type { MeResponse } from "../types/api";
+import type { MeResponse, ParsedLogDraft } from "../types/api";
 import { ProfileSettingsModal } from "./ProfileSettingsModal";
+import { ExpensesTab } from "./tabs/ExpensesTab";
+import { FoodTab } from "./tabs/FoodTab";
 import { HealthDashboard } from "./tabs/HealthDashboard";
 import { PlaceholderTab } from "./tabs/PlaceholderTab";
 import { WealthDashboard } from "./tabs/WealthDashboard";
@@ -26,15 +39,219 @@ interface MainShellScreenProps {
   me: MeResponse;
 }
 
+const MAX_VOICE_SECONDS = 60;
+
 export function MainShellScreen({ me }: MainShellScreenProps) {
   const insets = useSafeAreaInsets();
   const { mode, setMode, activeTab, setActiveTab } = useMode();
   const { refreshMe, loadingMe } = useAuth();
+  const { refreshLogs, loadingLogs } = useLogs();
 
   const [quickLogOpen, setQuickLogOpen] = useState(false);
-  const [voiceActive, setVoiceActive] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Voice recording state (expo-audio)
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.LOW_QUALITY,
+    sampleRate: 16000,
+    numberOfChannels: 1,
+    bitRate: 32000,
+  });
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [voiceParsing, setVoiceParsing] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const isRecordingRef = useRef(false);
+  const cancelledRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Confirmation modal state
+  const [pendingDraft, setPendingDraft] = useState<ParsedLogDraft | null>(null);
+  const [pendingInputMethod, setPendingInputMethod] = useState("text");
+  const [pendingPhoto, setPendingPhoto] = useState<FileAttachment | undefined>(
+    undefined,
+  );
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  // Toast feedback
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const clearVoiceTimer = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearVoiceTimer();
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const resetAudioMode = async () => {
+    try {
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      });
+    } catch {
+      // Ignore audio mode reset errors on web/simulators.
+    }
+  };
+
+  const stopAndParseVoice = useCallback(
+    async (discard: boolean) => {
+      if (!isRecordingRef.current) return;
+      isRecordingRef.current = false;
+      clearVoiceTimer();
+
+      let uri: string | null = null;
+      try {
+        await audioRecorder.stop();
+        uri = audioRecorder.uri;
+      } catch {
+        uri = null;
+      } finally {
+        await resetAudioMode();
+      }
+
+      if (discard || cancelledRef.current || !uri) {
+        setVoiceActive(false);
+        setVoiceParsing(false);
+        setElapsedSeconds(0);
+        return;
+      }
+
+      setVoiceParsing(true);
+      try {
+        const draft = await api.parseLog({
+          inputType: "audio",
+          file: {
+            uri,
+            name: `voice-${Date.now()}.m4a`,
+            type: "audio/mp4",
+          },
+        });
+        setVoiceActive(false);
+        setVoiceParsing(false);
+        setElapsedSeconds(0);
+
+        setPendingDraft(draft);
+        setPendingInputMethod("voice");
+        setPendingPhoto(undefined);
+        setConfirmOpen(true);
+      } catch (err) {
+        setVoiceActive(false);
+        setVoiceParsing(false);
+        setElapsedSeconds(0);
+        Alert.alert(
+          "Voice Parsing Failed",
+          err instanceof Error ? err.message : "Could not parse voice note.",
+        );
+      }
+    },
+    [audioRecorder],
+  );
+
+  const handleVoiceStart = async () => {
+    if (isRecordingRef.current || voiceParsing) return;
+
+    try {
+      const perm = await AudioModule.requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          "Microphone Permission Needed",
+          "Enable microphone access in Settings to use press-and-hold voice logging.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => void Linking.openSettings() },
+          ],
+        );
+        return;
+      }
+
+      cancelledRef.current = false;
+      setElapsedSeconds(0);
+      setVoiceActive(true);
+
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      isRecordingRef.current = true;
+
+      timerRef.current = setInterval(() => {
+        setElapsedSeconds((prev) => {
+          const next = prev + 1;
+          if (next >= MAX_VOICE_SECONDS) {
+            void stopAndParseVoice(false);
+          }
+          return next;
+        });
+      }, 1000);
+    } catch (err) {
+      isRecordingRef.current = false;
+      clearVoiceTimer();
+      setVoiceActive(false);
+      await resetAudioMode();
+      Alert.alert(
+        "Recording Error",
+        err instanceof Error ? err.message : "Could not start recording.",
+      );
+    }
+  };
+
+  const handleVoiceEnd = () => {
+    if (isRecordingRef.current) {
+      void stopAndParseVoice(false);
+    }
+  };
+
+  const handleVoiceCancel = () => {
+    cancelledRef.current = true;
+    void stopAndParseVoice(true);
+  };
+
+  const handleParsedDraft = ({
+    draft,
+    inputMethod,
+    localPhoto,
+  }: {
+    draft: ParsedLogDraft;
+    inputMethod: string;
+    localPhoto?: FileAttachment;
+  }) => {
+    setPendingDraft(draft);
+    setPendingInputMethod(inputMethod);
+    setPendingPhoto(localPhoto);
+    setConfirmOpen(true);
+  };
+
+  const handleConfirmSuccess = (message: string) => {
+    setConfirmOpen(false);
+    setPendingDraft(null);
+    setPendingPhoto(undefined);
+    showToast(message);
+    void refreshLogs();
+  };
+
+  const handleManualSuccess = (message: string) => {
+    showToast(message);
+    void refreshLogs();
+  };
+
+  const defaultCurrency = me.wealth_baseline?.currency ?? "INR";
   const firstName =
     me.user_profile.display_name.trim().split(" ")[0] || "There";
 
@@ -44,6 +261,13 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         <HealthDashboard me={me} />
       ) : (
         <WealthDashboard me={me} />
+      );
+    }
+    if (activeTab === "log") {
+      return mode === "health" ? (
+        <FoodTab me={me} onOpenQuickLog={() => setQuickLogOpen(true)} />
+      ) : (
+        <ExpensesTab me={me} onOpenQuickLog={() => setQuickLogOpen(true)} />
       );
     }
     return <PlaceholderTab mode={mode} tab={activeTab} />;
@@ -61,9 +285,9 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={loadingMe}
+            refreshing={loadingMe || loadingLogs}
             onRefresh={() => {
-              void refreshMe();
+              void Promise.all([refreshMe(), refreshLogs()]);
             }}
             tintColor={colors.onSurface}
           />
@@ -102,25 +326,65 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         {renderContent()}
       </ScrollView>
 
+      {/* Brief Confirmation Toast */}
+      {toast ? (
+        <View
+          style={[
+            styles.toast,
+            { bottom: Math.max(insets.bottom + 84, 96) },
+          ]}
+        >
+          <Check size={14} strokeWidth={2.4} color={colors.primary} />
+          <Text style={[typography.labelMd, { color: colors.onInverse }]}>
+            {toast}
+          </Text>
+        </View>
+      ) : null}
+
       {/* Floating Pill Tab Bar with Center + Quick-Log / Voice Action */}
       <FloatingTabBar
         mode={mode}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onQuickLogTap={() => setQuickLogOpen(true)}
-        onVoiceStart={() => setVoiceActive(true)}
-        onVoiceEnd={() => setVoiceActive(false)}
+        onVoiceStart={() => {
+          void handleVoiceStart();
+        }}
+        onVoiceEnd={handleVoiceEnd}
         bottomOffset={insets.bottom + 12}
       />
 
       {/* Quick-Log Bottom Sheet (Tap +) */}
       <QuickLogSheet
         visible={quickLogOpen}
+        defaultCurrency={defaultCurrency}
         onClose={() => setQuickLogOpen(false)}
+        onParsedDraft={handleParsedDraft}
+        onManualSaved={handleManualSuccess}
       />
 
-      {/* Voice Placeholder Overlay (Press & Hold +) */}
-      <VoiceOverlay visible={voiceActive} />
+      {/* Editable Confirmation Card Modal */}
+      <ConfirmationModal
+        visible={confirmOpen}
+        draft={pendingDraft}
+        inputMethod={pendingInputMethod}
+        localPhoto={pendingPhoto}
+        defaultCurrency={defaultCurrency}
+        onCancel={() => {
+          setConfirmOpen(false);
+          setPendingDraft(null);
+          setPendingPhoto(undefined);
+        }}
+        onConfirmed={handleConfirmSuccess}
+      />
+
+      {/* Press-and-Hold Voice Recording Overlay */}
+      <VoiceOverlay
+        visible={voiceActive}
+        elapsedSeconds={elapsedSeconds}
+        parsing={voiceParsing}
+        onCancel={handleVoiceCancel}
+      />
 
       {/* Profile & Settings Modal */}
       <ProfileSettingsModal
@@ -165,5 +429,17 @@ const styles = StyleSheet.create({
   },
   toggleRow: {
     alignItems: "flex-start",
+  },
+  toast: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.surfaceInverse,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    zIndex: 40,
   },
 });

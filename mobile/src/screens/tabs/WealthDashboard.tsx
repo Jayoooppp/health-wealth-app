@@ -8,6 +8,7 @@ import {
   spacing,
   typography,
 } from "../../theme/tokens";
+import { useLogs } from "../../context/LogsContext";
 import type { MeResponse } from "../../types/api";
 
 interface WealthDashboardProps {
@@ -15,6 +16,7 @@ interface WealthDashboardProps {
 }
 
 export function WealthDashboard({ me }: WealthDashboardProps) {
+  const { expenseTotals, expenses } = useLogs();
   const wb = me.wealth_baseline;
   const currency = wb?.currency ?? "INR";
   const toneLabel =
@@ -75,10 +77,12 @@ export function WealthDashboard({ me }: WealthDashboardProps) {
               style={[typography.numeralMd, { color: colors.onSurface }]}
               numberOfLines={1}
             >
-              {formatCurrency(0, currency)}
+              {formatCurrency(expenseTotals.total, currency)}
             </Text>
             <Text style={[typography.bodySm, styles.metaText, { marginTop: 4 }]}>
-              Expense logging Phase 2
+              {expenses.length === 0
+                ? "Tap + to log spend"
+                : `Ess ${formatCurrency(expenseTotals.essential, currency)} · Opt ${formatCurrency(expenseTotals.not_necessary, currency)}`}
             </Text>
           </View>
         </View>

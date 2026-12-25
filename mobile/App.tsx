@@ -10,6 +10,7 @@ import {
 import { Inter_400Regular, Inter_500Medium } from "@expo-google-fonts/inter";
 import { Button } from "./src/components/Button";
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
+import { LogsProvider } from "./src/context/LogsContext";
 import { ModeProvider } from "./src/context/ModeContext";
 import { AuthScreen } from "./src/screens/AuthScreen";
 import { MainShellScreen } from "./src/screens/MainShellScreen";
@@ -108,10 +109,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <ModeProvider>
-          <StatusBar style="dark" />
-          <RootGate />
-        </ModeProvider>
+        <LogsProvider>
+          <ModeProvider>
+            <StatusBar style="dark" />
+            <RootGate />
+          </ModeProvider>
+        </LogsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

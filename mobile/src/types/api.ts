@@ -9,6 +9,21 @@ export type ActivityLevel =
 export type AppMode = "health" | "wealth";
 export type TabKey = "dashboard" | "log" | "active" | "past";
 
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+export type ExpenseType = "essential" | "not_necessary" | "investment";
+export type ExpenseCategory =
+  | "food"
+  | "groceries"
+  | "travel"
+  | "bills"
+  | "shopping"
+  | "entertainment"
+  | "health"
+  | "investment"
+  | "other";
+
+export type ParseInputType = "text" | "photo" | "audio";
+
 export interface UserProfile {
   id: string;
   display_name: string;
@@ -84,3 +99,108 @@ export interface OnboardingPayload {
 }
 
 export type UpdateSettingsPayload = Partial<OnboardingPayload>;
+
+// -----------------------------------------------------------------------------
+// Phase 2 — Logging, AI Drafts, Food & Expenses
+// -----------------------------------------------------------------------------
+
+export interface MealItem {
+  name: string;
+  quantity: string;
+  estimated_calories: number;
+}
+
+export interface MealDraft {
+  meal_type: MealType;
+  items: MealItem[];
+  total_calories: number;
+  confidence: number;
+}
+
+export interface ExpenseDraft {
+  title: string;
+  amount: number;
+  currency: string;
+  expense_type: ExpenseType;
+  category: ExpenseCategory;
+  is_linked_to_meal: boolean;
+  confidence: number;
+}
+
+export interface ParsedLogDraft {
+  transcript?: string;
+  meal: MealDraft | null;
+  expenses: ExpenseDraft[];
+}
+
+export interface ConfirmLogPayload {
+  input_method: string;
+  logged_at?: string;
+  meal?: MealDraft | null;
+  expenses?: ExpenseDraft[];
+}
+
+export interface MealLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  meal_type: MealType;
+  items: MealItem[];
+  total_calories: number;
+  photo_storage_path?: string | null;
+  photo_url?: string | null;
+  input_method: string;
+  linked_expense_id?: string | null;
+  created_at: string;
+}
+
+export interface ExpenseLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  title: string;
+  amount: number;
+  currency: string;
+  expense_type: ExpenseType;
+  category: ExpenseCategory;
+  input_method: string;
+  created_at: string;
+}
+
+export interface ConfirmLogResponse {
+  meal?: MealLog | null;
+  expenses: ExpenseLog[];
+}
+
+export interface MealsListResponse {
+  date: string;
+  meals: MealLog[];
+  total_calories: number;
+}
+
+export interface ExpenseTotals {
+  essential: number;
+  not_necessary: number;
+  investment: number;
+  total: number;
+}
+
+export interface ExpensesListResponse {
+  date: string;
+  currency: string;
+  expenses: ExpenseLog[];
+  totals: ExpenseTotals;
+}
+
+export interface UpdateMealPayload {
+  meal_type?: MealType;
+  items?: MealItem[];
+  total_calories?: number;
+}
+
+export interface UpdateExpensePayload {
+  title?: string;
+  amount?: number;
+  expense_type?: ExpenseType;
+  category?: ExpenseCategory;
+}
