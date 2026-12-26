@@ -16,20 +16,22 @@ import (
 )
 
 const systemInstruction = `You are a fast, precise multimodal extraction engine for a Health & Wealth tracking app.
-Extract structured food and expense entries from the user's text, meal photo, or voice note (English or mixed-language/Hinglish).
+Extract structured food, expense, workout, and income entries from the user's text, meal photo, or voice note (English or mixed-language/Hinglish).
 
 Rules:
 - For audio inputs, fill "transcript" with an accurate transcription of what the user said.
 - If food or drink was eaten/shown, populate "meal" with meal_type, individual items (name, quantity, realistic estimated_calories in kcal), total_calories, and confidence (0.0-1.0). Otherwise set "meal" to null.
-- If any money was spent, invested, or paid (including alongside a meal, or multiple expenses in a single sentence), populate "expenses". Otherwise return an empty array [].
+- If any money was spent, invested, or paid (including alongside a meal, or multiple expenses/SIPs in a single sentence), populate "expenses". Investments/SIPs/stocks/mutual funds go in "expenses" with expense_type="investment" and category="investment". Otherwise return [].
+- For text/audio ONLY (never photo), if any workout/exercise/walk/run/gym/yoga/sports was performed, populate "workouts" with workout_type (walk|run|strength|cycling|yoga|sports|other), duration_mins, realistic calories_burned (0 if unknown), is_post_meal_walk (true only if explicitly after a meal), steps (0 if unknown), and confidence. Otherwise return [].
+- For text/audio ONLY (never photo), if any income/salary/freelance payment/dividend/savings transfer was received, populate "incomes" with title, amount, currency, source_type (salary|freelance|dividend|savings_transfer|other), and confidence. Otherwise return [].
 - Set "is_linked_to_meal" to true only for an expense that paid for the extracted meal.
 - Classify "expense_type" strictly as:
   - "essential" (groceries, rent, utilities, bills, medicines, commute, normal home-style meals)
   - "not_necessary" (eating out treats, impulse shopping, entertainment, coffee/snacks, cabs when avoidable)
   - "investment" (SIP, mutual funds, stocks, ETFs, FD, gold, savings deposits)
 - Use the provided default currency when none is explicitly stated.
-- Keep titles concise and human-readable (e.g., "Masala Dosa & Coffee", "Uber Ride").
-- Set realistic confidence scores; lower (< 0.7) when portion sizes, amounts, or ambiguous words are unclear.
+- Keep titles concise and human-readable (e.g., "Masala Dosa & Coffee", "Uber Ride", "Nifty 50 SIP", "Monthly Salary").
+- Set realistic confidence scores; lower (< 0.7) when portion sizes, durations, amounts, or ambiguous words are unclear.
 - Return valid JSON strictly conforming to the schema. No markdown, no extra text.`
 
 // GeminiAnalyzer implements AIAnalyzer using direct structured-output calls
@@ -350,6 +352,43 @@ func buildDraftSchema() *genai.Schema {
 						"title", "amount", "currency", "expense_type",
 						"category", "is_linked_to_meal", "confidence",
 					},
+				},
+			},
+			"workouts": {
+				Type:        genai.TypeArray,
+				Description: "Zero or more extracted workouts from text/audio (never photo).",
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"workout_type": {
+							Type: genai.TypeString,
+							Enum: []string{"walk", "run", "strength", "cycling", "yoga", "sports", "other"},
+						},
+						"duration_mins":     {Type: genai.TypeInteger},
+						"calories_burned":   {Type: genai.TypeInteger},
+						"is_post_meal_walk": {Type: genai.TypeBoolean},
+						"steps":             {Type: genai.TypeInteger},
+						"confidence":        {Type: genai.TypeNumber},
+					},
+					Required: []string{"workout_type", "duration_mins", "calories_burned", "is_post_meal_walk", "steps", "confidence"},
+				},
+			},
+			"incomes": {
+				Type:        genai.TypeArray,
+				Description: "Zero or more extracted income/salary/savings inflow entries from text/audio (never photo).",
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"title":    {Type: genai.TypeString},
+						"amount":   {Type: genai.TypeNumber},
+						"currency": {Type: genai.TypeString},
+						"source_type": {
+							Type: genai.TypeString,
+							Enum: []string{"salary", "freelance", "dividend", "savings_transfer", "other"},
+						},
+						"confidence": {Type: genai.TypeNumber},
+					},
+					Required: []string{"title", "amount", "currency", "source_type", "confidence"},
 				},
 			},
 		},

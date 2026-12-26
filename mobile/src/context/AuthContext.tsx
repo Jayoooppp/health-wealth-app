@@ -9,6 +9,7 @@ import React, {
 import type { Session } from "@supabase/supabase-js";
 import { api, ApiError } from "../api/client";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { unregisterPushTokenOnSignOut } from "../services/notifications";
 import type {
   MeResponse,
   OnboardingPayload,
@@ -116,6 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await unregisterPushTokenOnSignOut();
     await supabase.auth.signOut();
     setMe(null);
     setMeError(null);

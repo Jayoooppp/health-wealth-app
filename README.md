@@ -180,7 +180,7 @@ Scan the Expo QR code with your phone to verify the connection to the Go backend
 - [x] **Phase 1 — Foundation:** Supabase PostgreSQL schema, Auth (Google/Apple/Email), Onboarding flow
 - [x] **Phase 2 — Multimodal Logging:** Photo, text, and voice dual-logging with Gemini Structured Outputs
 - [x] **Phase 3 — Playful Engine:** Deterministic Health & Wealth projection math + Gentle/Roast copy generation
-- [ ] **Phase 4 — Active Loops:** 10-min post-meal walk tracker, HealthKit/Health Connect sync, random ratio checks & nightly summary
+- [x] **Phase 4 — Active Loops:** 10-min post-meal walk tracker, HealthKit/Health Connect sync, random ratio checks & nightly summary
 - [ ] **Phase 5 — Past Analytics:** Multi-horizon (Day/Week/Month) charts backed by `daily_summaries`
 - [ ] **V2 (Future):** Automated bank/SMS expense parsing, conversational AI Health & Wealth Coach, home screen widgets, wearable integrations
 

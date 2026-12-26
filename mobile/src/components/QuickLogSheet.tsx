@@ -352,7 +352,7 @@ export function QuickLogSheet({
                   label="ONE-LINE SMART INPUT"
                   value={smartText}
                   onChangeText={setSmartText}
-                  placeholder="e.g. 2 dosas & coffee 280 or 450 Uber"
+                  placeholder="e.g. 2 dosas 280, 30 min run, 5k SIP, or salary 80k"
                   returnKeyType="send"
                   onSubmitEditing={() => void handleSmartParse()}
                   editable={!busy}
@@ -417,7 +417,8 @@ export function QuickLogSheet({
                 </View>
 
                 <Text style={[typography.bodySm, styles.tip]}>
-                  Hold the floating + button anytime for bilingual voice logging.
+                  Hold the floating + button anytime to log meals, expenses,
+                  workouts, investments, or income by voice.
                 </Text>
               </>
             ) : null}

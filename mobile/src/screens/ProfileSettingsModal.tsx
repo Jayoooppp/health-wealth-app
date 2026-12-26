@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -10,11 +12,17 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LogOut, X } from "lucide-react-native";
+import { Bell, LogOut, X } from "lucide-react-native";
+import { api } from "../api/client";
 import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
 import { Input } from "../components/Input";
 import { useAuth } from "../context/AuthContext";
+import {
+  getNotificationPermissionStatus,
+  registerForPushNotificationsAsync,
+  rescheduleLocalReminders,
+} from "../services/notifications";
 import { colors, radius, spacing, typography } from "../theme/tokens";
 import type {
   ActivityLevel,
@@ -108,9 +116,11 @@ export function ProfileSettingsModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [notifStatus, setNotifStatus] = useState<string>("undetermined");
 
   useEffect(() => {
     if (!visible) return;
+    void getNotificationPermissionStatus().then(setNotifStatus);
     setDisplayName(me.user_profile.display_name);
     setTone(me.user_profile.notification_tone);
     setActiveStart(me.user_profile.active_hours_start);
@@ -153,7 +163,7 @@ export function ProfileSettingsModal({
 
     setSaving(true);
     try {
-      await saveSettings({
+      const updated = await saveSettings({
         display_name: displayName.trim(),
         notification_tone: tone,
         active_hours_start: activeStart.trim(),
@@ -175,6 +185,7 @@ export function ProfileSettingsModal({
         monthly_discretionary_limit: Number(monthlyDiscretionary),
         current_savings: Number(currentSavings),
       });
+      await rescheduleLocalReminders(updated.health_baseline);
       setSavedMsg("Settings saved & targets recalculated.");
       onClose();
     } catch (err) {
@@ -403,6 +414,56 @@ export function ProfileSettingsModal({
               onChangeText={setCurrentSavings}
               keyboardType="decimal-pad"
             />
+          </View>
+
+          {/* Notifications & Sensors */}
+          <View style={styles.card}>
+            <Text style={[typography.headlineSm, styles.cardTitle]}>
+              Notifications & Sensors
+            </Text>
+            <Text style={[typography.bodySm, styles.kicker]}>
+              Notification status: {notifStatus.toUpperCase()}
+            </Text>
+            <Button
+              label={notifStatus === "granted" ? "Refresh Push Token" : "Enable Notifications"}
+              variant="secondary"
+              icon={<Bell size={15} strokeWidth={2} color={colors.onSurface} />}
+              onPress={async () => {
+                if (notifStatus === "denied") {
+                  void Linking.openSettings();
+                  return;
+                }
+                const tok = await registerForPushNotificationsAsync();
+                const status = await getNotificationPermissionStatus();
+                setNotifStatus(status);
+                if (status === "granted") {
+                  await rescheduleLocalReminders(me.health_baseline);
+                  Alert.alert(
+                    "Notifications Active",
+                    tok
+                      ? "Push token registered and daily reminders scheduled."
+                      : "Local reminders scheduled. Add FCM credentials to receive remote pushes.",
+                  );
+                }
+              }}
+            />
+            {__DEV__ ? (
+              <Button
+                label="Test Push Nudge (Dev)"
+                variant="outline"
+                onPress={async () => {
+                  try {
+                    await api.triggerDevNotification("random_health_check");
+                    Alert.alert("Sent", "Triggered dev health ratio nudge.");
+                  } catch (err) {
+                    Alert.alert(
+                      "Dev Trigger Failed",
+                      err instanceof Error ? err.message : "Ensure APP_ENV=development on backend.",
+                    );
+                  }
+                }}
+              />
+            ) : null}
           </View>
 
           {error ? (

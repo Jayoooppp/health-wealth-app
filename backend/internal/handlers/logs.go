@@ -13,8 +13,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"health-wealth/backend/internal/ai"
+	"health-wealth/backend/internal/jobs"
 	"health-wealth/backend/internal/middleware"
 	"health-wealth/backend/internal/models"
 	"health-wealth/backend/internal/service"
@@ -28,14 +30,20 @@ type LogsHandler struct {
 	analyzer  ai.AIAnalyzer
 	storage   storage.PhotoStorage
 	dashboard *DashboardHandler
+	river     *river.Client[pgx.Tx]
 }
 
-func NewLogsHandler(pool *pgxpool.Pool, analyzer ai.AIAnalyzer, photoStorage storage.PhotoStorage, dash *DashboardHandler) *LogsHandler {
+func NewLogsHandler(pool *pgxpool.Pool, analyzer ai.AIAnalyzer, photoStorage storage.PhotoStorage, dash *DashboardHandler, riverClient ...*river.Client[pgx.Tx]) *LogsHandler {
+	var rc *river.Client[pgx.Tx]
+	if len(riverClient) > 0 {
+		rc = riverClient[0]
+	}
 	return &LogsHandler{
 		pool:      pool,
 		analyzer:  analyzer,
 		storage:   photoStorage,
 		dashboard: dash,
+		river:     rc,
 	}
 }
 
@@ -254,6 +262,8 @@ func (h *LogsHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 
 	var delta service.DailySummaryDelta
 	persistedExpenses := make([]models.ExpenseLog, 0, len(payload.Expenses))
+	persistedWorkouts := make([]models.WorkoutLog, 0, len(payload.Workouts))
+	persistedIncomes := make([]models.IncomeLog, 0, len(payload.Incomes))
 	var linkedExpenseID *string
 
 	for _, exp := range payload.Expenses {
@@ -323,6 +333,88 @@ func (h *LogsHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Phase 4: Persist any confirmed workouts atomically.
+	if len(payload.Workouts) > 0 {
+		weightKg := lookupUserWeightKg(ctx, h.pool, userID)
+		dayStart, _ := time.ParseInLocation("2006-01-02", summaryDate, loc)
+		dayEnd := dayStart.AddDate(0, 0, 1)
+
+		for _, wd := range payload.Workouts {
+			wType := service.NormalizeWorkoutType(wd.WorkoutType)
+			dur := wd.DurationMins
+			if dur <= 0 {
+				dur = 15
+			}
+			cals := wd.CaloriesBurned
+			if cals <= 0 {
+				cals = service.CalculateWorkoutCalories(wType, dur, weightKg)
+			}
+			var savedW models.WorkoutLog
+			err := tx.QueryRow(ctx, `
+				INSERT INTO public.workout_logs (
+					user_id, logged_at, workout_type, duration_mins, calories_burned, is_post_meal_walk, steps
+				) VALUES ($1, $2, $3, $4, $5, $6, $7)
+				RETURNING id, user_id, logged_at, workout_type, duration_mins, calories_burned, is_post_meal_walk, steps, created_at
+			`, userID, loggedAt, wType, dur, cals, wd.IsPostMealWalk, wd.Steps).Scan(
+				&savedW.ID, &savedW.UserID, &savedW.LoggedAt, &savedW.WorkoutType,
+				&savedW.DurationMins, &savedW.CaloriesBurned, &savedW.IsPostMealWalk,
+				&savedW.Steps, &savedW.CreatedAt,
+			)
+			if err != nil {
+				cleanupPhoto(ctx, h.storage, uploadedKey)
+				writeError(w, http.StatusInternalServerError, "failed to save workout log")
+				return
+			}
+			persistedWorkouts = append(persistedWorkouts, savedW)
+		}
+
+		var curSteps, totalWorkoutCals int
+		_ = tx.QueryRow(ctx, `SELECT steps FROM public.daily_summaries WHERE user_id = $1 AND summary_date = $2::date`, userID, summaryDate).Scan(&curSteps)
+		_ = tx.QueryRow(ctx, `SELECT COALESCE(SUM(calories_burned), 0) FROM public.workout_logs WHERE user_id = $1 AND logged_at >= $2 AND logged_at < $3`, userID, dayStart.UTC(), dayEnd.UTC()).Scan(&totalWorkoutCals)
+		totalActive := service.CalculateStepCalories(curSteps, weightKg) + totalWorkoutCals
+		_, _ = tx.Exec(ctx, `
+			UPDATE public.daily_summaries SET calories_burned_active = $3
+			WHERE user_id = $1 AND summary_date = $2::date
+		`, userID, summaryDate, totalActive)
+	}
+
+	// Phase 4: Persist any confirmed income inflows atomically.
+	for _, inc := range payload.Incomes {
+		title := strings.TrimSpace(inc.Title)
+		if title == "" || inc.Amount <= 0 {
+			continue
+		}
+		src := strings.ToLower(strings.TrimSpace(inc.SourceType))
+		if !service.IsValidIncomeSource(src) {
+			src = "other"
+		}
+		cur := strings.ToUpper(strings.TrimSpace(inc.Currency))
+		if cur == "" {
+			cur = currency
+		}
+		var savedInc models.IncomeLog
+		err := tx.QueryRow(ctx, `
+			INSERT INTO public.income_logs (user_id, logged_at, title, amount, currency, source_type)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			RETURNING id, user_id, logged_at, title, amount::float8, currency, source_type, created_at
+		`, userID, loggedAt, title, inc.Amount, cur, src).Scan(
+			&savedInc.ID, &savedInc.UserID, &savedInc.LoggedAt, &savedInc.Title,
+			&savedInc.Amount, &savedInc.Currency, &savedInc.SourceType, &savedInc.CreatedAt,
+		)
+		if err != nil {
+			cleanupPhoto(ctx, h.storage, uploadedKey)
+			writeError(w, http.StatusInternalServerError, "failed to save income log")
+			return
+		}
+		persistedIncomes = append(persistedIncomes, savedInc)
+		_, _ = tx.Exec(ctx, `
+			INSERT INTO public.daily_summaries (user_id, summary_date, income_total)
+			VALUES ($1, $2::date, $3)
+			ON CONFLICT (user_id, summary_date) DO UPDATE SET
+				income_total = GREATEST(0, public.daily_summaries.income_total + $3)
+		`, userID, summaryDate, savedInc.Amount)
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		cleanupPhoto(ctx, h.storage, uploadedKey)
 		writeError(w, http.StatusInternalServerError, "failed to commit log")
@@ -338,17 +430,53 @@ func (h *LogsHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 
 	// Refresh cached projection copy only for the affected pillar(s).
 	if h.dashboard != nil {
-		if persistedMeal != nil {
+		if persistedMeal != nil || len(persistedWorkouts) > 0 {
 			h.dashboard.RefreshHealthCache(ctx, userID, summaryDate)
 		}
-		if len(persistedExpenses) > 0 {
+		if len(persistedExpenses) > 0 || len(persistedIncomes) > 0 {
 			h.dashboard.RefreshWealthCache(ctx, userID, summaryDate)
+		}
+	}
+
+	// Phase 4: Enqueue post-meal walk (+12m) and over-limit wealth nudge (+2m).
+	if h.river != nil {
+		if persistedMeal != nil {
+			_, _ = h.river.Insert(ctx, jobs.PostMealWalkArgs{
+				UserID:   userID,
+				MealID:   persistedMeal.ID,
+				MealType: persistedMeal.MealType,
+				LoggedAt: persistedMeal.LoggedAt,
+			}, &river.InsertOpts{ScheduledAt: time.Now().UTC().Add(12 * time.Minute)})
+		}
+
+		hasNotNecessary := false
+		for _, e := range persistedExpenses {
+			if e.ExpenseType == "not_necessary" {
+				hasNotNecessary = true
+				break
+			}
+		}
+		if hasNotNecessary {
+			var spendLimit, ess, opt float64
+			_ = h.pool.QueryRow(ctx, `SELECT daily_safe_spend_limit::float8 FROM public.wealth_baselines WHERE user_id = $1`, userID).Scan(&spendLimit)
+			_ = h.pool.QueryRow(ctx, `SELECT essential_spend::float8, not_necessary_spend::float8 FROM public.daily_summaries WHERE user_id = $1 AND summary_date = $2::date`, userID, summaryDate).Scan(&ess, &opt)
+			if spendLimit > 0 && (ess+opt) > spendLimit {
+				slotHour := time.Now().UTC().Hour() / 4
+				_, _ = h.river.Insert(ctx, jobs.DynamicRatioCheckArgs{
+					UserID:    userID,
+					Domain:    "wealth",
+					LocalDate: summaryDate,
+					Slot:      fmt.Sprintf("wealth_overlimit_%s_%d", summaryDate, slotHour),
+				}, &river.InsertOpts{ScheduledAt: time.Now().UTC().Add(2 * time.Minute)})
+			}
 		}
 	}
 
 	writeJSON(w, http.StatusCreated, models.ConfirmLogResponse{
 		Meal:     persistedMeal,
 		Expenses: persistedExpenses,
+		Workouts: persistedWorkouts,
+		Incomes:  persistedIncomes,
 	})
 }
 

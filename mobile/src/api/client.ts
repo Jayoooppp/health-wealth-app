@@ -2,19 +2,28 @@ import { supabase } from "../lib/supabase";
 import type {
   ConfirmLogPayload,
   ConfirmLogResponse,
+  CreateWorkoutPayload,
+  CreateWorkoutResponse,
+  DevNotificationType,
   ExpenseLog,
   ExpensesListResponse,
   HealthDashboardResponse,
+  IncomeLog,
+  IncomeSourceType,
   MealLog,
   MealsListResponse,
   MeResponse,
   OnboardingPayload,
   ParsedLogDraft,
   ParseInputType,
+  StepSource,
+  StepsSyncResponse,
   UpdateExpensePayload,
   UpdateMealPayload,
   UpdateSettingsPayload,
   WealthDashboardResponse,
+  WealthGrowthResponse,
+  WorkoutsListResponse,
 } from "../types/api";
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "");
@@ -328,4 +337,73 @@ export const api = {
     const qs = date ? `?date=${encodeURIComponent(date)}` : "";
     return request<WealthDashboardResponse>(`/api/dashboard/wealth${qs}`);
   },
+
+  // Phase 4 — Activity, Steps & Workouts
+  syncSteps: (steps: number, source: StepSource, date?: string) =>
+    request<StepsSyncResponse>("/api/activity/steps/sync", {
+      method: "POST",
+      body: JSON.stringify({ steps, source, date }),
+    }),
+
+  getWorkouts: (date?: string) => {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+    return request<WorkoutsListResponse>(`/api/workouts${qs}`);
+  },
+
+  createWorkout: (payload: CreateWorkoutPayload) =>
+    request<CreateWorkoutResponse>("/api/workouts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteWorkout: (id: string) =>
+    request<{ deleted: string }>(`/api/workouts/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  // Phase 4 — Wealth Growth (Investments & Income)
+  getWealthGrowth: (month?: string) => {
+    const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+    return request<WealthGrowthResponse>(`/api/wealth/growth${qs}`);
+  },
+
+  createInvestment: (payload: { title: string; amount: number; category?: string }) =>
+    request<ExpenseLog>("/api/investments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  createIncome: (payload: {
+    title: string;
+    amount: number;
+    source_type: IncomeSourceType;
+  }) =>
+    request<IncomeLog>("/api/income", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteIncome: (id: string) =>
+    request<{ deleted: string }>(`/api/income/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  // Phase 4 — Push Tokens & Dev Trigger
+  registerPushToken: (expo_push_token: string, platform: "android" | "ios") =>
+    request<{ status: string }>("/api/devices/push-token", {
+      method: "POST",
+      body: JSON.stringify({ expo_push_token, platform }),
+    }),
+
+  deletePushToken: (expo_push_token: string, platform: "android" | "ios") =>
+    request<{ status: string }>("/api/devices/push-token", {
+      method: "DELETE",
+      body: JSON.stringify({ expo_push_token, platform }),
+    }),
+
+  triggerDevNotification: (type: DevNotificationType) =>
+    request<{ triggered: string }>("/api/dev/notifications/trigger", {
+      method: "POST",
+      body: JSON.stringify({ type }),
+    }),
 };

@@ -24,6 +24,11 @@ type Config struct {
 	SupabaseS3AccessKeyID     string
 	SupabaseS3SecretAccessKey string
 	SupabaseStorageBucket     string
+
+	// Phase 4 — Runtime, Push Notifications & River Queue
+	AppEnv                    string
+	ExpoAccessToken           string
+	RiverMigrationDatabaseURL string
 }
 
 func Load() (*Config, error) {
@@ -50,9 +55,20 @@ func Load() (*Config, error) {
 		s3Region = "us-east-1"
 	}
 
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if appEnv == "" {
+		appEnv = "production"
+	}
+
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	riverMigURL := strings.TrimSpace(os.Getenv("RIVER_MIGRATION_DATABASE_URL"))
+	if riverMigURL == "" {
+		riverMigURL = dbURL
+	}
+
 	cfg := &Config{
 		Port:              port,
-		DatabaseURL:       strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		DatabaseURL:       dbURL,
 		SupabaseURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_URL")), "/"),
 		SupabaseJWTSecret: strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET")),
 
@@ -64,6 +80,10 @@ func Load() (*Config, error) {
 		SupabaseS3AccessKeyID:     strings.TrimSpace(os.Getenv("SUPABASE_S3_ACCESS_KEY_ID")),
 		SupabaseS3SecretAccessKey: strings.TrimSpace(os.Getenv("SUPABASE_S3_SECRET_ACCESS_KEY")),
 		SupabaseStorageBucket:     bucket,
+
+		AppEnv:                    appEnv,
+		ExpoAccessToken:           strings.TrimSpace(os.Getenv("EXPO_ACCESS_TOKEN")),
+		RiverMigrationDatabaseURL: riverMigURL,
 	}
 
 	if cfg.DatabaseURL == "" {

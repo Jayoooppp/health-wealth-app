@@ -72,6 +72,17 @@ export function HealthDashboard({
   const streakDays = healthDashboard?.streak_days ?? 0;
   const nextMeal = healthDashboard?.next_meal_slot;
 
+  // Visual burn breakdown (BMR + Steps + Workouts) mirroring Wealth's Spend Split card
+  const estimatedStepCals = Math.min(
+    activeBurn,
+    Math.round(steps * (weightKg > 0 ? weightKg : 70) * 0.0005),
+  );
+  const workoutCals = Math.max(0, activeBurn - estimatedStepCals);
+  const burnTotal = Math.max(1, bmr + estimatedStepCals + workoutCals);
+  const bmrPct = Math.round((bmr / burnTotal) * 100);
+  const stepPct = Math.round((estimatedStepCals / burnTotal) * 100);
+  const workoutPct = Math.max(0, 100 - bmrPct - stepPct);
+
   const badgeColor =
     copy.mood === "alert"
       ? colors.accent
@@ -144,7 +155,7 @@ export function HealthDashboard({
             TODAY · CALORIES
           </Text>
           <Text style={[typography.labelSm, styles.kicker]}>
-            Burn {totalBurn.toLocaleString("en-US")} kcal
+            {progressPct}% of target
           </Text>
         </View>
 
@@ -185,9 +196,86 @@ export function HealthDashboard({
               ? `${remaining.toLocaleString("en-US")} kcal remaining`
               : `${Math.abs(remaining).toLocaleString("en-US")} kcal over target`}
           </Text>
-          <Text style={[typography.bodySm, styles.kicker]}>
-            BMR {bmr.toLocaleString("en-US")} + Act {activeBurn}
+        </View>
+      </View>
+
+      {/* 2b. Visual Calories Burn Breakdown Card (mirrors Wealth Spend Split) */}
+      <View style={styles.splitCard}>
+        <View style={styles.splitHeader}>
+          <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
+            Calories Burned
           </Text>
+          <Text style={[typography.labelSm, styles.kicker]}>
+            {totalBurn.toLocaleString("en-US")} kcal total
+          </Text>
+        </View>
+
+        <View style={styles.stackedBar}>
+          {bmr + estimatedStepCals + workoutCals <= 0 ? (
+            <View
+              style={[
+                styles.barSeg,
+                { flex: 1, backgroundColor: colors.borderStrong },
+              ]}
+            />
+          ) : (
+            <>
+              {bmr > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: bmr, backgroundColor: colors.surfaceInverse },
+                  ]}
+                />
+              ) : null}
+              {estimatedStepCals > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: estimatedStepCals, backgroundColor: colors.accent },
+                  ]}
+                />
+              ) : null}
+              {workoutCals > 0 ? (
+                <View
+                  style={[
+                    styles.barSeg,
+                    { flex: workoutCals, backgroundColor: colors.primary },
+                  ]}
+                />
+              ) : null}
+            </>
+          )}
+        </View>
+
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.surfaceInverse }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              BMR {bmrPct}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {bmr.toLocaleString("en-US")} kcal
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.accent }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              STEPS {stepPct}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {estimatedStepCals.toLocaleString("en-US")} kcal
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: colors.primary }]} />
+            <Text style={[typography.caption, styles.kicker]}>
+              WORKOUT {workoutPct}%
+            </Text>
+            <Text style={[typography.labelMd, { color: colors.onSurface }]}>
+              {workoutCals.toLocaleString("en-US")} kcal
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -387,6 +475,39 @@ const styles = StyleSheet.create({
   kicker: {
     color: colors.onSurfaceVariant,
     fontVariant: ["tabular-nums"],
+  },
+  splitCard: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  splitHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  stackedBar: {
+    flexDirection: "row",
+    height: 12,
+    borderRadius: radius.sm,
+    overflow: "hidden",
+    gap: 2,
+  },
+  barSeg: {
+    height: "100%",
+  },
+  legendRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  legendItem: {
+    gap: 3,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.full,
   },
   statsRow: {
     flexDirection: "row",

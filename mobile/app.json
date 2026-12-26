@@ -15,6 +15,7 @@
     },
     "android": {
       "package": "com.jayoooppp.healthwealth",
+      "googleServicesFile": "./google-service.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/icon.png"
@@ -24,7 +25,12 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
       ]
     },
     "web": {
@@ -47,7 +53,25 @@
           "cameraPermission": "Allow Health & Wealth to take meal photos for logging.",
           "microphonePermission": "Allow Health & Wealth to use your microphone to record voice logs."
         }
-      ]
+      ],
+      "expo-notifications",
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Allow Health & Wealth to read your daily step count to calculate active calorie burn."
+        }
+      ],
+      "expo-asset"
     ],
     "extra": {
       "eas": {

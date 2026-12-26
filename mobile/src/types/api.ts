@@ -127,10 +127,29 @@ export interface ExpenseDraft {
   confidence: number;
 }
 
+export interface WorkoutDraft {
+  workout_type: WorkoutType;
+  duration_mins: number;
+  calories_burned: number;
+  is_post_meal_walk: boolean;
+  steps: number;
+  confidence: number;
+}
+
+export interface IncomeDraft {
+  title: string;
+  amount: number;
+  currency: string;
+  source_type: IncomeSourceType;
+  confidence: number;
+}
+
 export interface ParsedLogDraft {
   transcript?: string;
   meal: MealDraft | null;
   expenses: ExpenseDraft[];
+  workouts?: WorkoutDraft[];
+  incomes?: IncomeDraft[];
 }
 
 export interface ConfirmLogPayload {
@@ -138,6 +157,8 @@ export interface ConfirmLogPayload {
   logged_at?: string;
   meal?: MealDraft | null;
   expenses?: ExpenseDraft[];
+  workouts?: WorkoutDraft[];
+  incomes?: IncomeDraft[];
 }
 
 export interface MealLog {
@@ -170,6 +191,8 @@ export interface ExpenseLog {
 export interface ConfirmLogResponse {
   meal?: MealLog | null;
   expenses: ExpenseLog[];
+  workouts?: WorkoutLog[];
+  incomes?: IncomeLog[];
 }
 
 export interface MealsListResponse {
@@ -309,4 +332,101 @@ export interface WealthDashboardResponse {
   copy: ProjectionCopy;
   streak_days: number;
   recent_expenses: ExpenseLog[];
+}
+
+// -----------------------------------------------------------------------------
+// Phase 4 — Activity, Workouts, Wealth Growth & Push Notifications
+// -----------------------------------------------------------------------------
+
+export type StepSource = "health_connect" | "healthkit" | "pedometer";
+
+export type WorkoutType =
+  | "walk"
+  | "run"
+  | "strength"
+  | "cycling"
+  | "yoga"
+  | "sports"
+  | "other";
+
+export type IncomeSourceType =
+  | "salary"
+  | "freelance"
+  | "dividend"
+  | "savings_transfer"
+  | "other";
+
+export type DevNotificationType =
+  | "post_meal_walk"
+  | "random_health_check"
+  | "random_wealth_check"
+  | "eod_summary";
+
+export interface StepsSyncResponse {
+  date: string;
+  steps: number;
+  step_calories: number;
+  workout_calories: number;
+  total_active_calories: number;
+}
+
+export interface WorkoutLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  workout_type: WorkoutType;
+  duration_mins: number;
+  calories_burned: number;
+  is_post_meal_walk: boolean;
+  steps: number;
+  created_at: string;
+}
+
+export interface CreateWorkoutPayload {
+  workout_type: WorkoutType;
+  duration_mins: number;
+  calories_burned?: number;
+  is_post_meal_walk?: boolean;
+  steps?: number;
+  logged_at?: string;
+}
+
+export interface CreateWorkoutResponse {
+  workout: WorkoutLog;
+  combo_unlocked: boolean;
+  post_meal_walk_combo_count: number;
+  total_active_calories: number;
+}
+
+export interface WorkoutsListResponse {
+  date: string;
+  workouts: WorkoutLog[];
+  steps: number;
+  step_calories: number;
+  workout_calories: number;
+  total_active_calories: number;
+  post_meal_walk_combo_count: number;
+}
+
+export interface IncomeLog {
+  id: string;
+  user_id: string;
+  logged_at: string;
+  title: string;
+  amount: number;
+  currency: string;
+  source_type: IncomeSourceType;
+  created_at: string;
+}
+
+export interface WealthGrowthResponse {
+  month: string;
+  currency: string;
+  monthly_savings_target: number;
+  mtd_invested: number;
+  mtd_income: number;
+  target_progress_pct: number;
+  investment_streak_days: number;
+  investments: ExpenseLog[];
+  incomes: IncomeLog[];
 }

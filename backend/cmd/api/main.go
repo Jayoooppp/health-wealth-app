@@ -12,12 +12,16 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 
 	"health-wealth/backend/internal/ai"
 	"health-wealth/backend/internal/config"
 	"health-wealth/backend/internal/db"
 	"health-wealth/backend/internal/handlers"
+	"health-wealth/backend/internal/jobs"
 	"health-wealth/backend/internal/middleware"
+	"health-wealth/backend/internal/notifications"
 	"health-wealth/backend/internal/storage"
 )
 
@@ -69,13 +73,34 @@ func main() {
 		log.Println("warning: SUPABASE_S3_* not set; meal photos will not be persisted until configured")
 	}
 
+	// Phase 4: Expo Push Sender & River Queue (PollOnly: true for Supavisor).
+	pushSender := notifications.NewExpoPushSender(cfg.ExpoAccessToken)
+
+	var riverClient *river.Client[pgx.Tx]
+	if err := jobs.MigrateRiver(ctx, cfg.RiverMigrationDatabaseURL); err != nil {
+		log.Printf("warning: River migrations skipped/failed (set RIVER_MIGRATION_DATABASE_URL to port 5432 if needed): %v", err)
+	} else {
+		rc, _, err := jobs.NewRiverClient(ctx, pool, pushSender)
+		if err != nil {
+			log.Printf("warning: River client disabled: %v", err)
+		} else if err := rc.Start(ctx); err != nil {
+			log.Printf("warning: River start failed: %v", err)
+		} else {
+			riverClient = rc
+			log.Println("River job queue started (PollOnly: true)")
+		}
+	}
+
 	auth := middleware.NewSupabaseAuth(cfg.SupabaseURL, cfg.SupabaseJWTSecret)
 	healthHandler := handlers.NewHealthHandler(pool)
 	dashboardHandler := handlers.NewDashboardHandler(pool, analyzer, photoStorage)
 	profileHandler := handlers.NewProfileHandler(pool, dashboardHandler)
-	logsHandler := handlers.NewLogsHandler(pool, analyzer, photoStorage, dashboardHandler)
+	logsHandler := handlers.NewLogsHandler(pool, analyzer, photoStorage, dashboardHandler, riverClient)
 	mealsHandler := handlers.NewMealsHandler(pool, photoStorage, dashboardHandler)
 	expensesHandler := handlers.NewExpensesHandler(pool, dashboardHandler)
+	activityHandler := handlers.NewActivityHandler(pool, dashboardHandler)
+	growthHandler := handlers.NewWealthGrowthHandler(pool, dashboardHandler)
+	devicesHandler := handlers.NewDevicesHandler(pool, pushSender)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -111,9 +136,31 @@ func main() {
 			r.Patch("/expenses/{id}", expensesHandler.Update)
 			r.Delete("/expenses/{id}", expensesHandler.Delete)
 
-			// Phase 3: Live Mirrored Dashboards (cached copy, deterministic math)
+			// Phase 3: Live Mirrored Dashboards
 			r.Get("/dashboard/health", dashboardHandler.GetHealth)
 			r.Get("/dashboard/wealth", dashboardHandler.GetWealth)
+
+			// Phase 4: Activity, Steps & Workouts
+			r.Post("/activity/steps/sync", activityHandler.SyncSteps)
+			r.Get("/workouts", activityHandler.ListWorkouts)
+			r.Post("/workouts", activityHandler.CreateWorkout)
+			r.Delete("/workouts/{id}", activityHandler.DeleteWorkout)
+
+			// Phase 4: Wealth Growth (Investments & Income)
+			r.Get("/wealth/growth", growthHandler.GetGrowth)
+			r.Post("/investments", growthHandler.CreateInvestment)
+			r.Post("/income", growthHandler.CreateIncome)
+			r.Delete("/income/{id}", growthHandler.DeleteIncome)
+
+			// Phase 4: Push Token Registration
+			r.Post("/devices/push-token", devicesHandler.RegisterPushToken)
+			r.Delete("/devices/push-token", devicesHandler.DeletePushToken)
+
+			// Phase 4: Dev-only notification trigger
+			if cfg.AppEnv == "development" {
+				r.Post("/dev/notifications/trigger", devicesHandler.DevTriggerNotification)
+				log.Println("Dev endpoint enabled: POST /api/dev/notifications/trigger")
+			}
 		})
 	})
 
@@ -138,6 +185,11 @@ func main() {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if riverClient != nil {
+		if err := riverClient.Stop(shutdownCtx); err != nil {
+			log.Printf("river stop error: %v", err)
+		}
+	}
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("graceful shutdown error: %v", err)
 	}

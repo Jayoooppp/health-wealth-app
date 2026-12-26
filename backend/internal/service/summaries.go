@@ -138,13 +138,54 @@ func NormalizeParsedDraft(draft *models.ParsedLogDraft, defaultCurrency, default
 		e.Confidence = clampConfidence(e.Confidence)
 	}
 
+	if draft.Workouts == nil {
+		draft.Workouts = []models.WorkoutDraft{}
+	}
+	for i := range draft.Workouts {
+		w := &draft.Workouts[i]
+		w.WorkoutType = NormalizeWorkoutType(w.WorkoutType)
+		if w.DurationMins < 0 {
+			w.DurationMins = 0
+		}
+		if w.CaloriesBurned < 0 {
+			w.CaloriesBurned = 0
+		}
+		if w.Steps < 0 {
+			w.Steps = 0
+		}
+		w.Confidence = clampConfidence(w.Confidence)
+	}
+
+	if draft.Incomes == nil {
+		draft.Incomes = []models.IncomeDraft{}
+	}
+	for i := range draft.Incomes {
+		inc := &draft.Incomes[i]
+		inc.Title = strings.TrimSpace(inc.Title)
+		if inc.Amount < 0 {
+			inc.Amount = 0
+		}
+		inc.Amount = math.Round(inc.Amount*100) / 100
+		cur := strings.ToUpper(strings.TrimSpace(inc.Currency))
+		if cur == "" {
+			cur = strings.ToUpper(defaultCurrency)
+		}
+		inc.Currency = cur
+		src := strings.ToLower(strings.TrimSpace(inc.SourceType))
+		if !IsValidIncomeSource(src) {
+			src = "other"
+		}
+		inc.SourceType = src
+		inc.Confidence = clampConfidence(inc.Confidence)
+	}
+
 	return draft
 }
 
 // ValidateConfirmPayload checks a user-confirmed payload before DB persistence.
 func ValidateConfirmPayload(p *models.ConfirmLogPayload, defaultCurrency string) error {
-	if p == nil || (p.Meal == nil && len(p.Expenses) == 0) {
-		return fmt.Errorf("at least one meal or expense is required")
+	if p == nil || (p.Meal == nil && len(p.Expenses) == 0 && len(p.Workouts) == 0 && len(p.Incomes) == 0) {
+		return fmt.Errorf("at least one meal, expense, workout, or income is required")
 	}
 
 	if p.Meal != nil {

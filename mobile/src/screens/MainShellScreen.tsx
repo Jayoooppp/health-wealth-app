@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import * as Notifications from "expo-notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AudioModule,
@@ -23,17 +25,28 @@ import { FloatingTabBar } from "../components/FloatingTabBar";
 import { QuickLogSheet } from "../components/QuickLogSheet";
 import { SegmentedToggle } from "../components/SegmentedToggle";
 import { VoiceOverlay } from "../components/VoiceOverlay";
+import { WalkTimerModal } from "../components/WalkTimerModal";
 import { useAuth } from "../context/AuthContext";
 import { useLogs } from "../context/LogsContext";
 import { useMode } from "../context/ModeContext";
+import {
+  registerBackgroundStepSync,
+  syncTodayStepsNow,
+} from "../services/activitySync";
+import {
+  registerForPushNotificationsAsync,
+  rescheduleLocalReminders,
+} from "../services/notifications";
 import { colors, radius, spacing, typography } from "../theme/tokens";
 import type { MeResponse, ParsedLogDraft } from "../types/api";
 import { ProfileSettingsModal } from "./ProfileSettingsModal";
 import { ExpensesTab } from "./tabs/ExpensesTab";
 import { FoodTab } from "./tabs/FoodTab";
 import { HealthDashboard } from "./tabs/HealthDashboard";
+import { InvestmentsTab } from "./tabs/InvestmentsTab";
 import { PlaceholderTab } from "./tabs/PlaceholderTab";
 import { WealthDashboard } from "./tabs/WealthDashboard";
+import { WorkoutTab } from "./tabs/WorkoutTab";
 
 interface MainShellScreenProps {
   me: MeResponse;
@@ -73,6 +86,8 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
 
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [walkModalOpen, setWalkModalOpen] = useState(false);
+  const [tabRefreshSignal, setTabRefreshSignal] = useState(0);
 
   // Voice recording state (expo-audio)
   const audioRecorder = useAudioRecorder({
@@ -118,6 +133,75 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
       clearVoiceTimer();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
+  }, []);
+
+  // Phase 4: Push registration, local reminders, background sync & foreground step sync
+  useEffect(() => {
+    void registerForPushNotificationsAsync();
+    void rescheduleLocalReminders(me.health_baseline);
+    void registerBackgroundStepSync();
+    void syncTodayStepsNow(false).then((res) => {
+      if (res) {
+        setTabRefreshSignal((s) => s + 1);
+        void refreshLogs();
+      }
+    });
+
+    const appSub = AppState.addEventListener("change", (next) => {
+      if (next === "active") {
+        void syncTodayStepsNow(false).then((res) => {
+          if (res) {
+            setTabRefreshSignal((s) => s + 1);
+            void refreshLogs();
+          }
+        });
+      }
+    });
+
+    const handleNotifData = (data: Record<string, unknown> | undefined) => {
+      if (!data) return;
+      const route = String(data.route ?? "");
+      if (route === "workout" || data.action === "start_post_meal_walk") {
+        setMode("health");
+        setActiveTab("active");
+        setWalkModalOpen(true);
+      } else if (route === "food") {
+        setMode("health");
+        setActiveTab("log");
+      } else if (route === "expenses") {
+        setMode("wealth");
+        setActiveTab("log");
+      } else if (route === "wallet_checkin") {
+        setMode("wealth");
+        setQuickLogOpen(true);
+      } else if (route === "dashboard" || data.type === "eod_summary") {
+        setActiveTab("dashboard");
+      }
+    };
+
+    const notifSub = Notifications.addNotificationResponseReceivedListener(
+      (resp) => {
+        handleNotifData(
+          resp.notification.request.content.data as Record<string, unknown>,
+        );
+      },
+    );
+
+    void Notifications.getLastNotificationResponseAsync()
+      .then((resp) => {
+        if (resp) {
+          handleNotifData(
+            resp.notification.request.content.data as Record<string, unknown>,
+          );
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      appSub.remove();
+      notifSub.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const resetAudioMode = async () => {
@@ -272,6 +356,7 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
     setPendingDraft(null);
     setPendingPhoto(undefined);
     showToast(message);
+    setTabRefreshSignal((s) => s + 1);
     void refreshLogs();
   };
 
@@ -307,6 +392,20 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         <FoodTab me={me} onOpenQuickLog={() => setQuickLogOpen(true)} />
       ) : (
         <ExpensesTab me={me} onOpenQuickLog={() => setQuickLogOpen(true)} />
+      );
+    }
+    if (activeTab === "active") {
+      return mode === "health" ? (
+        <WorkoutTab
+          onStartWalk={() => setWalkModalOpen(true)}
+          onToast={showToast}
+          refreshSignal={tabRefreshSignal}
+        />
+      ) : (
+        <InvestmentsTab
+          onToast={showToast}
+          refreshSignal={tabRefreshSignal}
+        />
       );
     }
     return <PlaceholderTab mode={mode} tab={activeTab} />;
@@ -423,6 +522,17 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         elapsedSeconds={elapsedSeconds}
         parsing={voiceParsing}
         onCancel={handleVoiceCancel}
+      />
+
+      {/* 10-Min Post-Meal Walk Tracker Modal */}
+      <WalkTimerModal
+        visible={walkModalOpen}
+        onClose={() => setWalkModalOpen(false)}
+        onCompleted={(msg) => {
+          showToast(msg);
+          setTabRefreshSignal((s) => s + 1);
+          void refreshLogs();
+        }}
       />
 
       {/* Profile & Settings Modal */}

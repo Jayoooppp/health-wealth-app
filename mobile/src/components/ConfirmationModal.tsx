@@ -19,10 +19,14 @@ import type {
   ExpenseCategory,
   ExpenseDraft,
   ExpenseType,
+  IncomeDraft,
+  IncomeSourceType,
   MealDraft,
   MealItem,
   MealType,
   ParsedLogDraft,
+  WorkoutDraft,
+  WorkoutType,
 } from "../types/api";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
@@ -62,6 +66,24 @@ const CATEGORIES: ExpenseCategory[] = [
   "other",
 ];
 
+const WORKOUT_TYPES: { value: WorkoutType; label: string }[] = [
+  { value: "walk", label: "Walk" },
+  { value: "run", label: "Run" },
+  { value: "strength", label: "Gym" },
+  { value: "cycling", label: "Cycling" },
+  { value: "yoga", label: "Yoga" },
+  { value: "sports", label: "Sports" },
+  { value: "other", label: "Other" },
+];
+
+const INCOME_SOURCES: { value: IncomeSourceType; label: string }[] = [
+  { value: "salary", label: "Salary" },
+  { value: "freelance", label: "Freelance" },
+  { value: "dividend", label: "Dividend" },
+  { value: "savings_transfer", label: "Savings" },
+  { value: "other", label: "Other" },
+];
+
 export function ConfirmationModal({
   visible,
   draft,
@@ -74,6 +96,8 @@ export function ConfirmationModal({
   const insets = useSafeAreaInsets();
   const [meal, setMeal] = useState<MealDraft | null>(null);
   const [expenses, setExpenses] = useState<ExpenseDraft[]>([]);
+  const [workouts, setWorkouts] = useState<WorkoutDraft[]>([]);
+  const [incomes, setIncomes] = useState<IncomeDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,6 +112,8 @@ export function ConfirmationModal({
         : null,
     );
     setExpenses(draft.expenses.map((e) => ({ ...e })));
+    setWorkouts((draft.workouts ?? []).map((w) => ({ ...w })));
+    setIncomes((draft.incomes ?? []).map((inc) => ({ ...inc })));
     setError(null);
     setSaving(false);
   }, [visible, draft]);
@@ -167,8 +193,8 @@ export function ConfirmationModal({
 
   const handleConfirm = async () => {
     setError(null);
-    if (!meal && expenses.length === 0) {
-      setError("Nothing to save. Add a meal or expense, or cancel.");
+    if (!meal && expenses.length === 0 && workouts.length === 0 && incomes.length === 0) {
+      setError("Nothing to save. Add an entry or cancel.");
       return;
     }
 
@@ -189,6 +215,20 @@ export function ConfirmationModal({
       amount: Math.max(0, Number(e.amount) || 0),
     }));
 
+    const cleanedWorkouts = workouts.map((w) => ({
+      ...w,
+      duration_mins: Math.max(1, Math.round(Number(w.duration_mins) || 15)),
+      calories_burned: Math.max(0, Math.round(Number(w.calories_burned) || 0)),
+    }));
+
+    const cleanedIncomes = incomes
+      .filter((i) => Number(i.amount) > 0)
+      .map((i) => ({
+        ...i,
+        title: i.title.trim() || "Income",
+        amount: Math.max(0, Number(i.amount) || 0),
+      }));
+
     setSaving(true);
     try {
       await api.confirmLog(
@@ -196,6 +236,8 @@ export function ConfirmationModal({
           input_method: inputMethod,
           meal: cleanedMeal,
           expenses: cleanedExpenses,
+          workouts: cleanedWorkouts,
+          incomes: cleanedIncomes,
         },
         cleanedMeal ? localPhoto : undefined,
       );
@@ -207,6 +249,20 @@ export function ConfirmationModal({
           cleanedExpenses.length === 1
             ? "expense"
             : `${cleanedExpenses.length} expenses`,
+        );
+      }
+      if (cleanedWorkouts.length > 0) {
+        parts.push(
+          cleanedWorkouts.length === 1
+            ? "workout"
+            : `${cleanedWorkouts.length} workouts`,
+        );
+      }
+      if (cleanedIncomes.length > 0) {
+        parts.push(
+          cleanedIncomes.length === 1
+            ? "income"
+            : `${cleanedIncomes.length} incomes`,
         );
       }
       onConfirmed(`Saved ${parts.join(" + ")}!`);
@@ -443,13 +499,154 @@ export function ConfirmationModal({
             );
           })}
 
-          {!meal && expenses.length === 0 ? (
+          {/* Workouts Section (text/audio) */}
+          {workouts.map((w, idx) => (
+            <View
+              key={`workout-${idx}`}
+              style={[styles.card, w.confidence < 0.7 && styles.lowConfCard]}
+            >
+              <View style={styles.sectionHeader}>
+                <Text style={[typography.labelUppercase, styles.kicker]}>
+                  WORKOUT {workouts.length > 1 ? idx + 1 : ""}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    setWorkouts((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                >
+                  <Trash2 size={16} strokeWidth={2} color={colors.onSurfaceVariant} />
+                </Pressable>
+              </View>
+
+              <View style={styles.chipRow}>
+                {WORKOUT_TYPES.map((wt) => (
+                  <Chip
+                    key={wt.value}
+                    label={wt.label}
+                    active={w.workout_type === wt.value}
+                    onPress={() =>
+                      setWorkouts((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, workout_type: wt.value } : item,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+              </View>
+
+              <View style={styles.twoCol}>
+                <TextInput
+                  value={w.duration_mins === 0 ? "" : String(w.duration_mins)}
+                  onChangeText={(val) =>
+                    setWorkouts((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, duration_mins: Number(val) || 0 }
+                          : item,
+                      ),
+                    )
+                  }
+                  keyboardType="number-pad"
+                  placeholder="Duration (min)"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  style={[styles.fieldInput, { flex: 1 }]}
+                />
+                <TextInput
+                  value={w.calories_burned === 0 ? "" : String(w.calories_burned)}
+                  onChangeText={(val) =>
+                    setWorkouts((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, calories_burned: Number(val) || 0 }
+                          : item,
+                      ),
+                    )
+                  }
+                  keyboardType="number-pad"
+                  placeholder="kcal (auto if blank)"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  style={[styles.fieldInput, { flex: 1 }]}
+                />
+              </View>
+            </View>
+          ))}
+
+          {/* Income Section (text/audio) */}
+          {incomes.map((inc, idx) => (
+            <View
+              key={`income-${idx}`}
+              style={[styles.card, inc.confidence < 0.7 && styles.lowConfCard]}
+            >
+              <View style={styles.sectionHeader}>
+                <Text style={[typography.labelUppercase, styles.kicker]}>
+                  INCOME {incomes.length > 1 ? idx + 1 : ""}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    setIncomes((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                >
+                  <Trash2 size={16} strokeWidth={2} color={colors.onSurfaceVariant} />
+                </Pressable>
+              </View>
+
+              <View style={styles.twoCol}>
+                <TextInput
+                  value={inc.title}
+                  onChangeText={(val) =>
+                    setIncomes((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, title: val } : item,
+                      ),
+                    )
+                  }
+                  placeholder="Title"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  style={[styles.fieldInput, { flex: 1.4 }]}
+                />
+                <TextInput
+                  value={inc.amount === 0 ? "" : String(inc.amount)}
+                  onChangeText={(val) =>
+                    setIncomes((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, amount: Number(val) || 0 } : item,
+                      ),
+                    )
+                  }
+                  keyboardType="decimal-pad"
+                  placeholder={`Amount (${inc.currency})`}
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  style={[styles.fieldInput, { flex: 0.9 }]}
+                />
+              </View>
+
+              <View style={styles.chipRow}>
+                {INCOME_SOURCES.map((s) => (
+                  <Chip
+                    key={s.value}
+                    label={s.label}
+                    active={inc.source_type === s.value}
+                    onPress={() =>
+                      setIncomes((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, source_type: s.value } : item,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+
+          {!meal && expenses.length === 0 && workouts.length === 0 && incomes.length === 0 ? (
             <View style={styles.card}>
               <Text style={[typography.headlineSm, { color: colors.onSurface }]}>
                 Nothing detected
               </Text>
               <Text style={[typography.bodySm, styles.kicker]}>
-                No meal or expense items remain in this draft. Cancel to try again.
+                No meal, expense, workout, or income items remain in this draft. Cancel to try again.
               </Text>
             </View>
           ) : null}
@@ -471,7 +668,7 @@ export function ConfirmationModal({
               label="Confirm & Save"
               onPress={() => void handleConfirm()}
               loading={saving}
-              disabled={!meal && expenses.length === 0}
+              disabled={!meal && expenses.length === 0 && workouts.length === 0 && incomes.length === 0}
               icon={<Check size={16} strokeWidth={2.2} color={colors.onInverse} />}
               style={{ flex: 1 }}
             />

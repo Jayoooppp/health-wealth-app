@@ -28,11 +28,32 @@ type ExpenseDraft struct {
 	Confidence     float64 `json:"confidence"`
 }
 
+// WorkoutDraft represents a single parsed or confirmed workout entry.
+type WorkoutDraft struct {
+	WorkoutType    string  `json:"workout_type"`
+	DurationMins   int     `json:"duration_mins"`
+	CaloriesBurned int     `json:"calories_burned"`
+	IsPostMealWalk bool    `json:"is_post_meal_walk"`
+	Steps          int     `json:"steps"`
+	Confidence     float64 `json:"confidence"`
+}
+
+// IncomeDraft represents a single parsed or confirmed income/savings inflow.
+type IncomeDraft struct {
+	Title      string  `json:"title"`
+	Amount     float64 `json:"amount"`
+	Currency   string  `json:"currency"`
+	SourceType string  `json:"source_type"`
+	Confidence float64 `json:"confidence"`
+}
+
 // ParsedLogDraft is the structured output returned by POST /api/logs/parse.
 type ParsedLogDraft struct {
 	Transcript string         `json:"transcript,omitempty"`
 	Meal       *MealDraft     `json:"meal"`
 	Expenses   []ExpenseDraft `json:"expenses"`
+	Workouts   []WorkoutDraft `json:"workouts,omitempty"`
+	Incomes    []IncomeDraft  `json:"incomes,omitempty"`
 }
 
 // ConfirmLogPayload is the JSON payload submitted in POST /api/logs/confirm.
@@ -41,6 +62,8 @@ type ConfirmLogPayload struct {
 	LoggedAt    *time.Time     `json:"logged_at,omitempty"`
 	Meal        *MealDraft     `json:"meal,omitempty"`
 	Expenses    []ExpenseDraft `json:"expenses,omitempty"`
+	Workouts    []WorkoutDraft `json:"workouts,omitempty"`
+	Incomes     []IncomeDraft  `json:"incomes,omitempty"`
 }
 
 // MealLog is a persisted row from public.meal_logs with optional signed photo URL.
@@ -76,6 +99,8 @@ type ExpenseLog struct {
 type ConfirmLogResponse struct {
 	Meal     *MealLog     `json:"meal,omitempty"`
 	Expenses []ExpenseLog `json:"expenses"`
+	Workouts []WorkoutLog `json:"workouts,omitempty"`
+	Incomes  []IncomeLog  `json:"incomes,omitempty"`
 }
 
 // MealsListResponse is returned by GET /api/meals?date=YYYY-MM-DD.
