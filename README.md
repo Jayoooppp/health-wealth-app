@@ -15,7 +15,7 @@
 **One app. Two pillars of life. Zero boring charts.**  
 _Health & Wealth_ unifies daily **fitness & nutrition** with **personal finance** using multimodal AI logging and playful, forward-looking projections that turn everyday choices into a game.
 
-[Features](#-key-features) • [Architecture](#-high-level-architecture) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
+[Snapshots](#-snapshots) • [Features](#-key-features) • [Architecture](#-high-level-architecture) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -30,6 +30,41 @@ Most people juggle disconnected apps for budgeting, workouts, and calorie counti
 - **Playful "Future You" Projections:** Instead of dry numbers, get witty, exaggerated ripple-effect alerts—like _"At this pace, you'll go from 69 kg to 97 kg in 16 days"_ or _"Keep spending like this and your savings vanish in 3 months."_
 - **Pick Your Vibe:** Choose between **Gentle Coach** (encouraging nudges) and **Playful Roast** (tongue-in-cheek accountability).
 - **Single-Sentence Multi-Domain Logging:** Tap or hold the `+` button and type or say _"Had two masala dosas and filter coffee for 280 rupees"_, _"30 min gym"_, _"5000 Nifty SIP"_, or _"Salary 85000"_. Gemini Structured Outputs extract **meals, expenses, workouts, investments, and income** simultaneously (English & Hinglish).
+
+---
+
+## 📱 Snapshots
+
+<p align="center">
+  <table>
+    <tr>
+      <td align="center"><b>Health Dashboard</b></td>
+      <td align="center"><b>Wealth Dashboard</b></td>
+      <td align="center"><b>Quick-Log (+)</b></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="./docs/screenshots/health-dashboard.jpg" alt="Health Dashboard" width="240" /></td>
+      <td align="center"><img src="./docs/screenshots/wealth-dashboard.jpg" alt="Wealth Dashboard" width="240" /></td>
+      <td align="center"><img src="./docs/screenshots/quick-log.jpg" alt="Quick-Log Sheet" width="240" /></td>
+    </tr>
+    <tr>
+      <td align="center"><b>Meal Logs</b></td>
+      <td align="center"><b>Expense Logs</b></td>
+      <td align="center"><b>Activity Tracker</b></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="./docs/screenshots/meal-logs.jpg" alt="Meal Logs" width="240" /></td>
+      <td align="center"><img src="./docs/screenshots/expense-logs.jpg" alt="Expense Logs" width="240" /></td>
+      <td align="center"><img src="./docs/screenshots/activity-tracker.jpg" alt="Activity Tracker" width="240" /></td>
+    </tr>
+    <tr>
+      <td align="center" colspan="3"><b>Income & Investment Tracker</b></td>
+    </tr>
+    <tr>
+      <td align="center" colspan="3"><img src="./docs/screenshots/income-investment-tracker.jpg" alt="Income and Investment Tracker" width="240" /></td>
+    </tr>
+  </table>
+</p>
 
 ---
 
