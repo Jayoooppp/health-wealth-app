@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ Health & Wealth
+<img src="./mobile/assets/icon.png" alt="Health & Wealth Icon" width="76" height="76" />
+
+# Health & Wealth
 
 ### _Stop getting scolded by spreadsheets. Start playing your habits._
 
@@ -27,7 +29,7 @@ Most people juggle disconnected apps for budgeting, workouts, and calorie counti
 
 - **Playful "Future You" Projections:** Instead of dry numbers, get witty, exaggerated ripple-effect alerts—like _"At this pace, you'll go from 69 kg to 97 kg in 16 days"_ or _"Keep spending like this and your savings vanish in 3 months."_
 - **Pick Your Vibe:** Choose between **Gentle Coach** (encouraging nudges) and **Playful Roast** (tongue-in-cheek accountability).
-- **Single-Sentence Dual Logging:** Hold the `+` button and say _"Had two masala dosas and filter coffee for 280 rupees."_ In seconds, AI logs your **calories** on the Health side and your **expense** on the Wealth side simultaneously.
+- **Single-Sentence Multi-Domain Logging:** Tap or hold the `+` button and type or say _"Had two masala dosas and filter coffee for 280 rupees"_, _"30 min gym"_, _"5000 Nifty SIP"_, or _"Salary 85000"_. Gemini Structured Outputs extract **meals, expenses, workouts, investments, and income** simultaneously (English & Hinglish).
 
 ---
 
@@ -39,16 +41,17 @@ Switch seamlessly between **Health** and **Wealth** via a top segmented toggle, 
 
 | Tab                              | 🏃 Health Mode                                                                                         | 💰 Wealth Mode                                                                                             |
 | :------------------------------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| **1. Dashboard (Today)**         | Live calories eaten vs. burned (BMR + steps + workouts), intake-to-burn ratio, and playful status card | Today's spend vs. safe limit, split by **Essential / Not Necessary / Investment**, and savings runway card |
-| **2. Log (Food / Expenses)**     | Meal logging via **Photo, Voice, or Text** + automated **10-min post-meal walk** loop                  | Manual, voice, or dual-logged expenses categorized as **Essential**, **Not Necessary**, or **Investment**  |
-| **3. Active (Workout / Growth)** | Auto-synced step counter, 10-min post-meal walk tracker, and manual workout logging                    | Investments, SIPs, and savings additions (mirroring workouts as your positive wealth actions)              |
-| **4. Past (Analytics)**          | Dynamic **Day / Week / Month** trends for calorie balance, step streaks, and weight trajectory         | Dynamic **Day / Week / Month** trends for spending ratios, savings rate, and investment consistency        |
+| **1. Dashboard (Today)**         | Cached "Future You" card, calorie intake meter (ember alert when over target), visual **Calories Burned** split (**BMR / Steps / Workout**), streak & recent meals | Cached "Future You" card, daily spend meter (`spent` label + ember alert when over limit), 3-way **Spend Split** (**Today / Month**), streak & recent expenses |
+| **2. Log (Food / Expenses)**     | Meal logging via **Photo, Voice, or Text** + editable confirmation card & signed photo thumbnails                                                                    | Manual, voice, or text expenses categorized as **Essential**, **Not Necessary**, or **Investment** with filter chips                                            |
+| **3. Active (Workout / Growth)** | Step sync (**Health Connect / HealthKit / Pedometer**), 10-min post-meal walk timer with **Combo Bonus** & live Android chronometer, manual workouts                | Monthly savings target progress, **Investments / SIPs**, **Income / Savings** inflows, and investment streaks                                                   |
+| **4. Past (Analytics)**          | Dynamic **Day / Week / Month** trends for calorie balance, step streaks, and weight trajectory *(Phase 5)*                                                           | Dynamic **Day / Week / Month** trends for spending ratios, savings rate, and investment consistency *(Phase 5)*                                                 |
 
 ### 🔔 Dynamic, Context-Aware Notifications
 
-- **Post-Meal Walk Loop:** 10–15 minutes after a meal, get a nudge to take a quick 10-minute walk.
-- **Random-Time Ratio Checks:** 2–3 randomized checks during your active hours evaluate your live calorie intake-to-burn ratio or discretionary spending pace and send dynamic, playful nudges.
-- **End-of-Day Wrap-Up:** One nightly summary praising your wins or playfully warning you based on the day's combined Health & Wealth ratios.
+- **Local Daily Reminders:** Scheduled via `expo-notifications` for breakfast, lunch, dinner, and a 9:00 PM wallet check-in.
+- **Post-Meal Walk Loop & Live Chronometer:** 12 minutes after a meal, a River worker sends a tone-matched nudge to walk for 10 minutes. During an active walk on Android, `@notifee/react-native` displays a silent native countdown chronometer (`09:59 → 09:58`) right in the notification shade.
+- **Random-Time Ratio Checks:** River's hourly scheduler queues randomized Health (2/day) and Wealth (1/day) checks inside your waking hours, plus an immediate deduplicated Wealth alert when discretionary spend crosses your safe limit (capped at 4 non-EOD nudges/day).
+- **End-of-Day Wrap-Up:** One nightly summary at your configured `eod_summary_time` combining Health and Wealth ratios.
 
 ---
 
@@ -107,29 +110,59 @@ Switch seamlessly between **Health** and **Wealth** via a top segmented toggle, 
 
 ## 🛠️ Tech Stack
 
-| Layer                 | Technology                              | Purpose                                                                                                               |
-| :-------------------- | :-------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| **Mobile App**        | React Native, Expo, TypeScript          | Cross-platform iOS & Android app with native camera, mic, notifications, and HealthKit / Health Connect step tracking |
-| **Backend API**       | Go (`net/http` / Chi, `pgxpool`, River) | High-performance REST API, deterministic projection math, and PostgreSQL-backed job scheduling                        |
-| **Database & Auth**   | Supabase (PostgreSQL + Auth)            | Managed Postgres via Supavisor pooler, JWT authentication, and pre-aggregated `daily_summaries`                       |
-| **Object Storage**    | Supabase Storage (S3 API)               | Stores compressed meal photos; raw audio clips are streamed to AI and discarded immediately                           |
-| **AI Layer**          | Gemini API (`google.golang.org/genai`)  | Multimodal photo/voice-to-JSON extraction and playful copy generation                                                 |
-| **Development Tools** | VS Code, Go, Node.js, Expo CLI          | Local development with no container setup required                                                                    |
+| Layer                 | Technology                                                                                                                               | Purpose                                                                                                               |
+| :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Mobile App**        | React Native, Expo SDK 58 (`expo-dev-client`), TypeScript (strict)                                                                       | Cross-platform iOS & Android app following the **Paper & Lime** design system in `style.md`                           |
+| **Native & Sensors**  | `expo-audio`, `expo-image`, `expo-image-manipulator`, `expo-sensors`, `expo-background-task`, `react-native-health-connect`, `@kingstinct/react-native-healthkit`, `expo-notifications`, `@notifee/react-native` | Compressed meal photos, in-memory voice recording, step sync with Pedometer fallback, local/push alerts & live walk chronometer |
+| **Backend API**       | Go (Chi, `pgxpool`, River with `PollOnly: true`)                                                                                         | High-performance REST API, deterministic projection engine, and Supavisor-safe PostgreSQL job queue                   |
+| **Database & Auth**   | Supabase (PostgreSQL + Auth + RLS lockdown)                                                                                              | Managed Postgres via Supavisor pooler, JWT (JWKS / HS256) verification, and pre-aggregated `daily_summaries`          |
+| **Object Storage**    | Supabase Storage S3 API (`aws-sdk-go-v2`)                                                                                                | Private `meal-photos` bucket with 1-hour presigned URLs; raw audio clips are never persisted                          |
+| **AI Layer**          | Gemini API (`google.golang.org/genai`, default `gemini-2.5-flash`)                                                                       | Direct Structured Output parsing (text/photo/voice) and event-driven cached projection copy                           |
+| **Development Tools** | VS Code, Go, Node.js, Expo CLI, EAS Build                                                                                                | Local development and custom dev-client APK/IPA builds                                                                |
 
 ---
 
 ## 📂 Repository Structure
 
 ```text
-health-wealth-app/
-├── backend/                   # Go API server, projection engine, River workers
-│   ├── main.go
+health-wealth/
+├── AGENTS.md                        # Architectural guardrails & coding conventions
+├── style.md                         # Paper & Lime design system source of truth
+├── README.md                        # Project overview, setup & roadmap
+├── backend/                         # Go REST API, projection engine & River workers
+│   ├── cmd/api/main.go              # Server entrypoint, Chi router & River startup
+│   ├── migrations/
+│   │   ├── 001_init.sql             # Core V1 schema + strict RLS lockdown
+│   │   ├── 002_projection_cache.sql # JSONB projection metadata cache columns
+│   │   └── 003_phase4_activity_notifications.sql # Push tokens, income & notification logs
+│   ├── internal/
+│   │   ├── ai/                      # AIAnalyzer interface & GeminiAnalyzer
+│   │   ├── config/                  # Environment config loader
+│   │   ├── db/                      # pgxpool (Supavisor simple protocol)
+│   │   ├── handlers/                # REST endpoints (profile, logs, meals, expenses, dashboards, activity, growth, devices)
+│   │   ├── jobs/                    # River JobArgs, workers & daily scheduler
+│   │   ├── middleware/              # Supabase JWT verifier (JWKS + HS256 fallback)
+│   │   ├── models/                  # Shared request/response & DB structs
+│   │   ├── notifications/           # PushSender interface, ExpoPushSender & copy templates
+│   │   ├── projection/              # Pure deterministic Health & Wealth projection math
+│   │   ├── service/                 # BMR/spend math, MET/step formulas, summary deltas & fallbacks
+│   │   └── storage/                 # Private Supabase S3 PhotoStorage client
+│   ├── .env.example
 │   └── go.mod
-├── mobile/                    # React Native (Expo + TypeScript) mobile app
-│   ├── App.tsx
-│   ├── .env                   # EXPO_PUBLIC_API_URL (gitignored)
-│   └── package.json
-└── README.md
+└── mobile/                          # React Native (Expo SDK 58 + TypeScript) client
+    ├── App.tsx                      # Font loader, Auth/Logs/Mode providers & root gate
+    ├── app.json                     # Expo plugins, permissions & EAS config
+    ├── eas.json                     # development / preview / production build profiles
+    ├── .env.example
+    └── src/
+        ├── api/                     # Typed Go API client (+ base64/multipart media handling)
+        ├── components/              # Shared Paper & Lime UI, QuickLog, ConfirmationModal, WalkTimerModal
+        ├── context/                 # AuthContext, LogsContext, ModeContext
+        ├── lib/                     # Supabase client (chunked SecureStore / web localStorage)
+        ├── screens/                 # Auth, Onboarding, MainShell, Settings & mirrored tabs/
+        ├── services/                # Step sync (Health Connect/HealthKit/Pedometer) & notifications
+        ├── theme/                   # Design tokens synced with style.md
+        └── types/                   # Shared strict TypeScript API types
 ```
 
 ---
@@ -144,22 +177,39 @@ health-wealth-app/
 - [Expo CLI](https://docs.expo.dev/get-started/installation/)
 - An Android or iOS phone on the **same Wi-Fi network** as your machine (with **Expo Go** for initial testing, or an **EAS Development Build** for native step tracking & push notifications)
 
-### 1. Clone & Configure Environment
+### 1. Apply Supabase Migrations & Storage Setup
+
+Run these idempotent SQL migrations in **Supabase Dashboard → SQL Editor**:
+
+1. `backend/migrations/001_init.sql`
+2. `backend/migrations/002_projection_cache.sql`
+3. `backend/migrations/003_phase4_activity_notifications.sql`
+
+Create a **private** Storage bucket named `meal-photos` and generate S3 credentials under **Storage → Settings → S3 Connection**.
+
+### 2. Clone & Configure Environment
 
 ```bash
 git clone https://github.com/Jayoooppp/health-wealth-app.git
 cd health-wealth-app
 ```
 
-Find your laptop's local Wi-Fi IP address (e.g., `192.168.1.42`) and create a local environment file:
+Copy `backend/.env.example` → `backend/.env` and fill in your credentials:
 
-**`mobile/.env`**
+- `PORT`, `DATABASE_URL` (Supavisor transaction pooler, port `6543`), `SUPABASE_URL`, optional `SUPABASE_JWT_SECRET`
+- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`)
+- `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`, `SUPABASE_STORAGE_BUCKET` (`meal-photos`)
+- `APP_ENV` (`development` enables `POST /api/dev/notifications/trigger`), optional `EXPO_ACCESS_TOKEN`, optional `RIVER_MIGRATION_DATABASE_URL` (Session Pooler port `5432` if River DDL needs it)
+
+Copy `mobile/.env.example` → `mobile/.env` using your laptop's local Wi-Fi IP:
 
 ```env
-EXPO_PUBLIC_API_URL=http://192.168.1.42:8080
+EXPO_PUBLIC_API_URL=http://192.168.1.42:8090
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<your-supabase-anon-key>
 ```
 
-### 2. Run the App
+### 3. Run the App
 
 Use the repository `task.yml` commands with a Task-compatible runner:
 
@@ -170,7 +220,7 @@ Use the repository `task.yml` commands with a Task-compatible runner:
 - `task --taskfile task.yml backend:run-air`
 - `task --taskfile task.yml mobile:start-tunnel`
 
-Scan the Expo QR code with your phone to verify the connection to the Go backend.
+For **Phase 4 native features** (Health Connect / HealthKit, background step sync, push notifications, and the live Android walk chronometer), build and install the custom development client via EAS with your Firebase `google-services.json` credentials configured.
 
 ---
 
