@@ -15,7 +15,7 @@
 **One app. Two pillars of life. Zero boring charts.**  
 _Health & Wealth_ unifies daily **fitness & nutrition** with **personal finance** using multimodal AI logging and playful, forward-looking projections that turn everyday choices into a game.
 
-[Snapshots](#-snapshots) • [Features](#-key-features) • [Architecture](#-high-level-architecture) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
+[App Tour](#-app-tour) • [Features](#-key-features) • [Architecture](#-high-level-architecture) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -33,38 +33,105 @@ Most people juggle disconnected apps for budgeting, workouts, and calorie counti
 
 ---
 
-## 📱 Snapshots
+## 📱 App Tour
 
-<p align="center">
-  <table>
-    <tr>
-      <td align="center"><b>Health Dashboard</b></td>
-      <td align="center"><b>Wealth Dashboard</b></td>
-      <td align="center"><b>Quick-Log (+)</b></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="./docs/screenshots/health-dashboard.jpg" alt="Health Dashboard" width="240" /></td>
-      <td align="center"><img src="./docs/screenshots/wealth-dashboard.jpg" alt="Wealth Dashboard" width="240" /></td>
-      <td align="center"><img src="./docs/screenshots/quick-log.jpg" alt="Quick-Log Sheet" width="240" /></td>
-    </tr>
-    <tr>
-      <td align="center"><b>Meal Logs</b></td>
-      <td align="center"><b>Expense Logs</b></td>
-      <td align="center"><b>Activity Tracker</b></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="./docs/screenshots/meal-logs.jpg" alt="Meal Logs" width="240" /></td>
-      <td align="center"><img src="./docs/screenshots/expense-logs.jpg" alt="Expense Logs" width="240" /></td>
-      <td align="center"><img src="./docs/screenshots/activity-tracker.jpg" alt="Activity Tracker" width="240" /></td>
-    </tr>
-    <tr>
-      <td align="center" colspan="3"><b>Income & Investment Tracker</b></td>
-    </tr>
-    <tr>
-      <td align="center" colspan="3"><img src="./docs/screenshots/income-investment-tracker.jpg" alt="Income and Investment Tracker" width="240" /></td>
-    </tr>
-  </table>
-</p>
+> One cohesive **Paper & Lime** design language unifying health, fitness, and personal finance.
+
+<table>
+  <tr>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/health-dashboard.jpg" alt="Health Dashboard" width="230" />
+    </td>
+    <td width="62%">
+      <sub><code>HEALTH · TODAY</code></sub>
+      <h3>Health Dashboard & "Future You" Card</h3>
+      <p>
+        See your live calorie intake against your daily target with automatic <b>ember alerts</b> when you go over, paired with a cached <b>Gentle Coach</b> or <b>Playful Roast</b> projection and your 30-day weight trajectory.
+      </p>
+      <p>
+        Includes a dedicated visual <b>Calories Burned</b> breakdown splitting resting <b>BMR</b>, <b>Steps</b>, and logged <b>Workouts</b>, plus your logging streak, next meal window, and recent meals.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td width="62%">
+      <sub><code>WEALTH · TODAY</code></sub>
+      <h3>Wealth Dashboard & Safe Spend Pace</h3>
+      <p>
+        Track today's spending against your deterministic <b>daily safe spend limit</b>, with your projected <b>savings runway</b> or <b>savings rate</b> front and center inside the mirrored "Future You" card.
+      </p>
+      <p>
+        Toggle between <b>Today</b> and <b>This Month</b> in the 3-way <b>Spend Split</b> bar to compare <b>Essential</b>, <b>Not Necessary</b>, and <b>Investment</b> outflows at a glance.
+      </p>
+    </td>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/wealth-dashboard.jpg" alt="Wealth Dashboard" width="230" />
+    </td>
+  </tr>
+  <tr>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/quick-log.jpg" alt="Quick-Log Sheet" width="230" />
+    </td>
+    <td width="62%">
+      <sub><code>MULTIMODAL AI · (+)</code></sub>
+      <h3>Quick-Log Anything in Seconds</h3>
+      <p>
+        Tap <b>+</b> for one-line <b>Smart AI</b> text input, auto-compressed camera/gallery <b>meal photos</b>, or quick manual entry — or <b>press and hold +</b> to speak naturally in English or Hinglish.
+      </p>
+      <p>
+        Supports simultaneous extraction of <b>meals, expenses, workouts, investments/SIPs, and income</b> — always showing an editable confirmation card before anything saves.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td width="62%">
+      <sub><code>HEALTH · LOG</code></sub>
+      <h3>Meal Timeline & Calorie Progress</h3>
+      <p>
+        Review every meal chronologically with cached private S3 photo thumbnails, meal type pills, daily calorie progress, linked-expense badges, and one-tap edit or delete with instant summary reconciliation.
+      </p>
+    </td>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/meal-logs.jpg" alt="Meal Logs" width="230" />
+    </td>
+  </tr>
+  <tr>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/expense-logs.jpg" alt="Expense Logs" width="230" />
+    </td>
+    <td width="62%">
+      <sub><code>WEALTH · LOG</code></sub>
+      <h3>Categorized Expense Ledger</h3>
+      <p>
+        Filter today's spending by <b>All</b>, <b>Essential</b>, <b>Not Necessary</b>, or <b>Investment</b>. Color-coded pills make impulse spending obvious against your daily safe limit.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td width="62%">
+      <sub><code>HEALTH · ACTIVE</code></sub>
+      <h3>Activity Tracker & 10-Min Walk Loop</h3>
+      <p>
+        Sync daily steps from <b>Health Connect</b>, <b>HealthKit</b>, or the phone pedometer fallback, log workouts with deterministic MET calorie estimates, and kick off a <b>10-minute post-meal walk</b> anytime (with a live Android chronometer and <b>Combo Bonus</b> when paired with a recent meal).
+      </p>
+    </td>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/activity-tracker.jpg" alt="Activity Tracker" width="230" />
+    </td>
+  </tr>
+  <tr>
+    <td width="38%" align="center">
+      <img src="./docs/screenshots/income-investment-tracker.jpg" alt="Income and Investment Tracker" width="230" />
+    </td>
+    <td width="62%">
+      <sub><code>WEALTH · GROWTH</code></sub>
+      <h3>Income & Investment Tracker</h3>
+      <p>
+        The positive wealth counterpart to workouts: track <b>monthly savings target progress</b>, investment streaks, SIPs, and income inflows (<b>Salary</b>, <b>Freelance</b>, <b>Dividend</b>, <b>Savings</b>) in one clean view.
+      </p>
+    </td>
+  </tr>
+</table>
 
 ---
 
