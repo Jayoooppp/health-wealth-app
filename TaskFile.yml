@@ -124,7 +124,7 @@ tasks:
       - npx expo start --clear
 
   mobile:test:
-    desc: Run mobile Jest unit tests
+    desc: Run mobile Jest unit & UI component tests
     dir: mobile
     cmds:
       - npm test -- --ci
