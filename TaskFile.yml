@@ -20,9 +20,10 @@ tasks:
       - mobile:build
 
   test:
-    desc: Run backend tests and mobile validation
+    desc: Run backend and mobile tests plus mobile validation
     deps:
       - backend:test
+      - mobile:test
       - mobile:typecheck
       - mobile:lint
 
@@ -55,6 +56,12 @@ tasks:
     dir: backend
     cmds:
       - go test ./...
+
+  backend:sanity:
+    desc: Run end-to-end API sanity smoke check (pass CLI_ARGS='-Token <jwt>' for auth checks)
+    dir: backend
+    cmds:
+      - powershell -ExecutionPolicy Bypass -File ./scripts/sanity_check.ps1 {{.CLI_ARGS}}
 
   backend:format:
     desc: Format Go source files
@@ -115,6 +122,12 @@ tasks:
     dir: mobile
     cmds:
       - npx expo start --clear
+
+  mobile:test:
+    desc: Run mobile Jest unit tests
+    dir: mobile
+    cmds:
+      - npm test -- --ci
 
   mobile:typecheck:
     desc: Type-check the mobile app
