@@ -2,11 +2,18 @@ import React from "react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
-const mockSignIn = jest.fn<(email: string, password: string) => Promise<void>>();
-const mockSignUp = jest.fn<(email: string, password: string) => Promise<{ needsEmailConfirm: boolean }>>();
+import { AuthScreen } from "../screens/AuthScreen";
 
-jest.mock("lucide-react-native", () =>
-  new Proxy({}, { get: () => () => null }),
+const mockSignIn =
+  jest.fn<(email: string, password: string) => Promise<void>>();
+const mockSignUp =
+  jest.fn<
+    (email: string, password: string) => Promise<{ needsEmailConfirm: boolean }>
+  >();
+
+jest.mock(
+  "lucide-react-native",
+  () => new Proxy({}, { get: () => () => null }),
 );
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -20,8 +27,6 @@ jest.mock("../context/AuthContext", () => ({
     isConfigured: true,
   }),
 }));
-
-import { AuthScreen } from "../screens/AuthScreen";
 
 describe("AuthScreen", () => {
   beforeEach(() => {
@@ -42,8 +47,14 @@ describe("AuthScreen", () => {
     const { getByText, getByPlaceholderText } = await render(<AuthScreen />);
     await fireEvent.press(getByText("Sign Up"));
 
-    await fireEvent.changeText(getByPlaceholderText("you@example.com"), "jay@example.com");
-    await fireEvent.changeText(getByPlaceholderText("Minimum 6 characters"), "123");
+    await fireEvent.changeText(
+      getByPlaceholderText("you@example.com"),
+      "jay@example.com",
+    );
+    await fireEvent.changeText(
+      getByPlaceholderText("Minimum 6 characters"),
+      "123",
+    );
     await fireEvent.press(getByText("Create Account"));
 
     expect(getByText("Password must be at least 6 characters.")).toBeTruthy();
@@ -54,8 +65,14 @@ describe("AuthScreen", () => {
     mockSignIn.mockResolvedValue(undefined);
     const { getAllByText, getByPlaceholderText } = await render(<AuthScreen />);
 
-    await fireEvent.changeText(getByPlaceholderText("you@example.com"), "jay@example.com");
-    await fireEvent.changeText(getByPlaceholderText("Minimum 6 characters"), "secret123");
+    await fireEvent.changeText(
+      getByPlaceholderText("you@example.com"),
+      "jay@example.com",
+    );
+    await fireEvent.changeText(
+      getByPlaceholderText("Minimum 6 characters"),
+      "secret123",
+    );
     const signInButtons = getAllByText("Sign In");
     await fireEvent.press(signInButtons[signInButtons.length - 1]);
 
