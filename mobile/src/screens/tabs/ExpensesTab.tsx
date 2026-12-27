@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -281,7 +282,7 @@ export function ExpensesTab({ me, onOpenQuickLog }: ExpensesTabProps) {
         animationType="fade"
         onRequestClose={() => setEditing(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={[typography.headlineMd, { color: colors.onSurface }]}>
@@ -336,7 +337,7 @@ export function ExpensesTab({ me, onOpenQuickLog }: ExpensesTabProps) {
               loading={saving}
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

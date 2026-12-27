@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -340,7 +341,7 @@ export function InvestmentsTab({ onToast, refreshSignal }: InvestmentsTabProps) 
         animationType="fade"
         onRequestClose={() => setInvOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.rowBetween}>
               <Text style={[typography.headlineMd, { color: colors.onSurface }]}>
@@ -371,7 +372,7 @@ export function InvestmentsTab({ onToast, refreshSignal }: InvestmentsTabProps) 
               loading={savingInv}
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Log Income Modal */}
@@ -381,7 +382,7 @@ export function InvestmentsTab({ onToast, refreshSignal }: InvestmentsTabProps) 
         animationType="fade"
         onRequestClose={() => setIncOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.rowBetween}>
               <Text style={[typography.headlineMd, { color: colors.onSurface }]}>
@@ -422,7 +423,7 @@ export function InvestmentsTab({ onToast, refreshSignal }: InvestmentsTabProps) 
               loading={savingInc}
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

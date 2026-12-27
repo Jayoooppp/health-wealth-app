@@ -282,7 +282,7 @@ export function ConfirmationModal({
       onRequestClose={onCancel}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={styles.screen}
       >
         <View

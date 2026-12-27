@@ -213,6 +213,25 @@ components:
   divider:
     backgroundColor: "{colors.border}"
     height: 1px
+  breadcrumb-stepper:
+    activeBackground: "{colors.surface-inverse}"
+    activeText: "{colors.on-inverse}"
+    activeDot: "{colors.primary}"
+    inactiveBackground: "{colors.surface-alt}"
+    inactiveText: "{colors.on-surface-variant}"
+    rounded: "{rounded.full}"
+  metric-tile-input:
+    backgroundColor: "{colors.surface-raised}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.lg}"
+    valueTypography: "{typography.numeral-md}"
+  profile-hero:
+    backgroundColor: "{colors.surface-inverse}"
+    textColor: "{colors.on-inverse}"
+    avatarBackground: "{colors.primary}"
+    avatarText: "{colors.on-primary}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.xl}"
 ---
 
 # Paper & Lime Performance Mobile

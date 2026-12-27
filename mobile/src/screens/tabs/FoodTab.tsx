@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -211,7 +212,7 @@ export function FoodTab({ me, onOpenQuickLog }: FoodTabProps) {
         animationType="fade"
         onRequestClose={() => setEditing(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={[typography.headlineMd, { color: colors.onSurface }]}>
@@ -251,7 +252,7 @@ export function FoodTab({ me, onOpenQuickLog }: FoodTabProps) {
               loading={saving}
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

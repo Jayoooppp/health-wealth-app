@@ -286,7 +286,7 @@ export function QuickLogSheet({
       onRequestClose={resetAndClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={styles.backdrop}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={resetAndClose} />
