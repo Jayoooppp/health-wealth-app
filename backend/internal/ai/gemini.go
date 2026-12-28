@@ -250,6 +250,111 @@ func buildCopySchema() *genai.Schema {
 	}
 }
 
+const analyticsSummaryInstruction = `You are a sharp, data-backed analyst for a Health & Wealth tracking app.
+Synthesize the user's verified analytics JSON into a crisp, comprehensive summary tailored to the active filter and timeframe.
+
+STRICT RULES:
+- Use ONLY the exact numbers, percentages, categories, and dates provided in the JSON input.
+- NEVER invent statistics, recalculate sums, give medical diagnoses, or give regulated financial/investment advice.
+- Explicitly tailor your summary to "filter_label".
+- "vibe_tag": 2–3 words (e.g. "Steady Climber", "Weekend Splurge", "Budget Ninja").
+- "headline": <= 10 words capturing the period.
+- "executive_summary": 2–3 clear sentences referencing real figures and period-over-period deltas when present.
+- "data_highlights": 3–4 evidence cards with label, exact metric string, trend (positive|warning|neutral), and 1-sentence explanation.
+- "patterns_noticed": 2–3 concise bullets grounded in breakdowns (weekday vs weekend, top category/meal type, streaks, meal-linked spend).
+- "actionable_steps": 2 realistic next-window steps grounded in the user's numbers.
+- Tone "playful_roast": witty and teasing like a funny friend—never cruel or body-shaming.
+- Tone "gentle_coach": warm, supportive, grounded, and constructive.
+- Return strictly valid JSON conforming to the schema.`
+
+// GeneratePastAnalyticsSummary synthesizes deterministic past analytics into structured insights.
+func (g *GeminiAnalyzer) GeneratePastAnalyticsSummary(
+	ctx context.Context,
+	input PastAnalyticsSummaryInput,
+) (*models.PastAnalyticsAISummary, error) {
+	tone := normalizeTone(input.Tone)
+	input.Tone = tone
+	payload, _ := json.Marshal(input)
+	prompt := fmt.Sprintf("Verified analytics JSON:\n%s", string(payload))
+
+	temp := float32(0.45)
+	cfg := &genai.GenerateContentConfig{
+		SystemInstruction: genai.NewContentFromText(analyticsSummaryInstruction, genai.RoleUser),
+		ResponseMIMEType:  "application/json",
+		ResponseSchema:    buildAnalyticsSummarySchema(),
+		Temperature:       &temp,
+	}
+
+	resp, err := g.client.Models.GenerateContent(
+		ctx,
+		g.model,
+		[]*genai.Content{genai.NewContentFromText(prompt, genai.RoleUser)},
+		cfg,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("gemini analytics summary: %w", err)
+	}
+
+	raw := strings.TrimSpace(resp.Text())
+	if raw == "" {
+		return nil, fmt.Errorf("gemini returned empty analytics summary")
+	}
+
+	var out models.PastAnalyticsAISummary
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("decode analytics summary json: %w", err)
+	}
+	if out.DataHighlights == nil {
+		out.DataHighlights = []models.AnalyticsHighlight{}
+	}
+	if out.PatternsNoticed == nil {
+		out.PatternsNoticed = []string{}
+	}
+	if out.ActionableSteps == nil {
+		out.ActionableSteps = []string{}
+	}
+	if strings.TrimSpace(out.Headline) == "" || strings.TrimSpace(out.ExecutiveSummary) == "" {
+		return nil, fmt.Errorf("gemini returned incomplete analytics summary")
+	}
+	return &out, nil
+}
+
+func buildAnalyticsSummarySchema() *genai.Schema {
+	return &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"vibe_tag":          {Type: genai.TypeString},
+			"headline":          {Type: genai.TypeString},
+			"executive_summary": {Type: genai.TypeString},
+			"data_highlights": {
+				Type: genai.TypeArray,
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"label":  {Type: genai.TypeString},
+						"metric": {Type: genai.TypeString},
+						"trend": {
+							Type: genai.TypeString,
+							Enum: []string{"positive", "warning", "neutral"},
+						},
+						"explanation": {Type: genai.TypeString},
+					},
+					Required: []string{"label", "metric", "trend", "explanation"},
+				},
+			},
+			"patterns_noticed": {
+				Type:  genai.TypeArray,
+				Items: &genai.Schema{Type: genai.TypeString},
+			},
+			"actionable_steps": {
+				Type:  genai.TypeArray,
+				Items: &genai.Schema{Type: genai.TypeString},
+			},
+		},
+		Required: []string{"vibe_tag", "headline", "executive_summary", "data_highlights", "patterns_noticed", "actionable_steps"},
+	}
+}
+
 func normalizeImageMIME(detected, header string) string {
 	for _, raw := range []string{detected, header} {
 		m := strings.ToLower(strings.TrimSpace(raw))

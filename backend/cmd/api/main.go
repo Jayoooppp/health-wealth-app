@@ -101,6 +101,7 @@ func main() {
 	activityHandler := handlers.NewActivityHandler(pool, dashboardHandler)
 	growthHandler := handlers.NewWealthGrowthHandler(pool, dashboardHandler)
 	devicesHandler := handlers.NewDevicesHandler(pool, pushSender)
+	analyticsHandler := handlers.NewAnalyticsHandler(pool, analyzer, photoStorage)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -155,6 +156,11 @@ func main() {
 			// Phase 4: Push Token Registration
 			r.Post("/devices/push-token", devicesHandler.RegisterPushToken)
 			r.Delete("/devices/push-token", devicesHandler.DeletePushToken)
+
+			// Phase 5: Past Tab Multi-Horizon Analytics & AI Summary
+			r.Get("/analytics/health", analyticsHandler.GetHealth)
+			r.Get("/analytics/wealth", analyticsHandler.GetWealth)
+			r.Post("/analytics/summary", analyticsHandler.GetSummary)
 
 			// Phase 4: Dev-only notification trigger
 			if cfg.AppEnv == "development" {

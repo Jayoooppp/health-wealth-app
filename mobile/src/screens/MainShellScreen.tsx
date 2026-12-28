@@ -43,9 +43,10 @@ import { ProfileSettingsModal } from "./ProfileSettingsModal";
 import { ExpensesTab } from "./tabs/ExpensesTab";
 import { FoodTab } from "./tabs/FoodTab";
 import { HealthDashboard } from "./tabs/HealthDashboard";
+import { HealthPastTab } from "./tabs/HealthPastTab";
 import { InvestmentsTab } from "./tabs/InvestmentsTab";
-import { PlaceholderTab } from "./tabs/PlaceholderTab";
 import { WealthDashboard } from "./tabs/WealthDashboard";
+import { WealthPastTab } from "./tabs/WealthPastTab";
 import { WorkoutTab } from "./tabs/WorkoutTab";
 
 interface MainShellScreenProps {
@@ -408,7 +409,17 @@ export function MainShellScreen({ me }: MainShellScreenProps) {
         />
       );
     }
-    return <PlaceholderTab mode={mode} tab={activeTab} />;
+    return mode === "health" ? (
+      <HealthPastTab
+        refreshSignal={tabRefreshSignal}
+        onOpenQuickLog={() => setQuickLogOpen(true)}
+      />
+    ) : (
+      <WealthPastTab
+        refreshSignal={tabRefreshSignal}
+        onOpenQuickLog={() => setQuickLogOpen(true)}
+      />
+    );
   };
 
   return (

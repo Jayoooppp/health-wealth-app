@@ -39,6 +39,10 @@ func (m *mockAnalyzer) GenerateWealthProjectionCopy(_ context.Context, _ project
 	return nil, nil
 }
 
+func (m *mockAnalyzer) GeneratePastAnalyticsSummary(_ context.Context, _ ai.PastAnalyticsSummaryInput) (*models.PastAnalyticsAISummary, error) {
+	return nil, nil
+}
+
 func makeAuthRequest(t *testing.T, method, target string, body *bytes.Buffer, contentType string) *http.Request {
 	t.Helper()
 	const secret = "test-secret-for-handler-tests"

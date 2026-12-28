@@ -430,3 +430,237 @@ export interface WealthGrowthResponse {
   investments: ExpenseLog[];
   incomes: IncomeLog[];
 }
+
+// -----------------------------------------------------------------------------
+// Phase 5 — Past Tab Multi-Horizon Analytics & Filter-Aware AI Summaries
+// -----------------------------------------------------------------------------
+
+export type AnalyticsHorizon = "day" | "week" | "month" | "quarter" | "custom";
+export type AnalyticsBucketSize = "day" | "week" | "month";
+export type AnalyticsTrend = "positive" | "warning" | "neutral";
+
+export type HealthMealFilter = "all" | MealType;
+export type HealthActivityFilter = "all" | "workouts_only" | "post_meal_walks";
+export type HealthCalorieStatusFilter = "all" | "deficit" | "surplus" | "on_target";
+
+export type WealthTypeFilter = "all" | ExpenseType;
+export type WealthCategoryFilter = "all" | ExpenseCategory;
+
+export interface AnalyticsMeta {
+  domain: AppMode;
+  currency?: string;
+  horizon: AnalyticsHorizon;
+  start_date: string;
+  end_date: string;
+  bucket_size: AnalyticsBucketSize;
+  filter_label: string;
+  active_filters: Record<string, string>;
+  logged_days: number;
+  total_days: number;
+  data_fingerprint: string;
+}
+
+export interface HealthAnalyticsKPIs {
+  total_calories_in: number;
+  avg_daily_calories_in: number;
+  calories_in_delta_pct: number | null;
+  total_calories_burned: number;
+  avg_daily_calories_burned: number;
+  net_calorie_delta: number;
+  avg_intake_burn_ratio: number;
+  total_steps: number;
+  avg_daily_steps: number;
+  steps_delta_pct: number | null;
+  total_workouts: number;
+  total_workout_mins: number;
+  post_meal_walk_combos: number;
+  days_on_target: number;
+  active_streak_days: number;
+  best_streak_in_period: number;
+  daily_calorie_target: number;
+}
+
+export interface HealthSeriesPoint {
+  label: string;
+  start_date: string;
+  end_date: string;
+  calories_in: number;
+  calories_burned_bmr: number;
+  calories_burned_active: number;
+  total_burned: number;
+  steps: number;
+  workout_mins: number;
+  intake_burn_ratio: number;
+  status: "deficit" | "surplus" | "on_target" | "empty";
+}
+
+export interface WeightTrajectoryPoint {
+  label: string;
+  estimated_weight_kg: number;
+}
+
+export interface MealTypeBreakdownItem {
+  meal_type: MealType;
+  total_calories: number;
+  pct_share: number;
+  entry_count: number;
+}
+
+export interface HealthWeekdayWeekend {
+  weekday_avg_calories: number;
+  weekend_avg_calories: number;
+  weekday_avg_steps: number;
+  weekend_avg_steps: number;
+}
+
+export interface HealthHighlights {
+  highest_calorie_day: string;
+  most_active_day: string;
+  best_balance_day: string;
+}
+
+export interface HealthBreakdowns {
+  by_meal_type: MealTypeBreakdownItem[];
+  weekday_vs_weekend: HealthWeekdayWeekend;
+  highlights: HealthHighlights;
+}
+
+export interface HealthDayEntries {
+  meals: MealLog[];
+  workouts: WorkoutLog[];
+}
+
+export interface HealthAnalyticsResponse {
+  meta: AnalyticsMeta;
+  kpis: HealthAnalyticsKPIs;
+  series: HealthSeriesPoint[];
+  weight_trajectory: WeightTrajectoryPoint[];
+  breakdowns: HealthBreakdowns;
+  day_entries?: HealthDayEntries;
+}
+
+export interface WealthAnalyticsKPIs {
+  total_spend: number;
+  spend_delta_pct: number | null;
+  essential_total: number;
+  essential_pct: number;
+  not_necessary_total: number;
+  not_necessary_pct: number;
+  not_necessary_delta_pct: number | null;
+  investment_total: number;
+  investment_pct: number;
+  investment_delta_pct: number | null;
+  income_total: number;
+  net_cashflow: number;
+  savings_rate_pct: number;
+  avg_daily_spend: number;
+  days_under_safe_limit: number;
+  investment_consistency_pct: number;
+  meal_linked_spend_total: number;
+  daily_safe_spend_limit: number;
+}
+
+export interface WealthSeriesPoint {
+  label: string;
+  start_date: string;
+  end_date: string;
+  essential: number;
+  not_necessary: number;
+  investment: number;
+  income: number;
+  total_spend: number;
+}
+
+export interface CategoryBreakdownItem {
+  category: ExpenseCategory;
+  total_amount: number;
+  pct_share: number;
+  tx_count: number;
+}
+
+export interface WealthWeekdayWeekend {
+  weekday_avg_spend: number;
+  weekend_avg_spend: number;
+  weekday_impulse_avg: number;
+  weekend_impulse_avg: number;
+}
+
+export interface WealthHighlights {
+  highest_spend_day: string;
+  lowest_spend_day: string;
+  top_impulse_category: string;
+}
+
+export interface WealthBreakdowns {
+  by_category: CategoryBreakdownItem[];
+  weekday_vs_weekend: WealthWeekdayWeekend;
+  highlights: WealthHighlights;
+}
+
+export interface WealthDayEntries {
+  expenses: ExpenseLog[];
+  incomes: IncomeLog[];
+}
+
+export interface WealthAnalyticsResponse {
+  meta: AnalyticsMeta;
+  kpis: WealthAnalyticsKPIs;
+  series: WealthSeriesPoint[];
+  breakdowns: WealthBreakdowns;
+  day_entries?: WealthDayEntries;
+}
+
+export interface AnalyticsHighlight {
+  label: string;
+  metric: string;
+  trend: AnalyticsTrend;
+  explanation: string;
+}
+
+export interface PastAnalyticsAISummary {
+  vibe_tag: string;
+  headline: string;
+  executive_summary: string;
+  data_highlights: AnalyticsHighlight[];
+  patterns_noticed: string[];
+  actionable_steps: string[];
+}
+
+export interface AnalyticsSummaryRequest {
+  domain: AppMode;
+  horizon: AnalyticsHorizon;
+  anchor_date?: string;
+  start_date?: string;
+  end_date?: string;
+  filters?: Record<string, string>;
+  force_refresh?: boolean;
+}
+
+export interface AnalyticsSummaryResponse {
+  summary: PastAnalyticsAISummary;
+  cached: boolean;
+  generated_at: string;
+  filter_label: string;
+  data_fingerprint: string;
+  tone: NotificationTone;
+  logged_days: number;
+}
+
+export interface HealthAnalyticsQuery {
+  horizon: AnalyticsHorizon;
+  anchor_date?: string;
+  start_date?: string;
+  end_date?: string;
+  meal_type?: HealthMealFilter;
+  activity_filter?: HealthActivityFilter;
+  calorie_status?: HealthCalorieStatusFilter;
+}
+
+export interface WealthAnalyticsQuery {
+  horizon: AnalyticsHorizon;
+  anchor_date?: string;
+  start_date?: string;
+  end_date?: string;
+  expense_type?: WealthTypeFilter;
+  category?: WealthCategoryFilter;
+}

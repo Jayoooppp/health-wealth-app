@@ -1,5 +1,7 @@
 import { supabase } from "../lib/supabase";
 import type {
+  AnalyticsSummaryRequest,
+  AnalyticsSummaryResponse,
   ConfirmLogPayload,
   ConfirmLogResponse,
   CreateWorkoutPayload,
@@ -7,6 +9,8 @@ import type {
   DevNotificationType,
   ExpenseLog,
   ExpensesListResponse,
+  HealthAnalyticsQuery,
+  HealthAnalyticsResponse,
   HealthDashboardResponse,
   IncomeLog,
   IncomeSourceType,
@@ -21,6 +25,8 @@ import type {
   UpdateExpensePayload,
   UpdateMealPayload,
   UpdateSettingsPayload,
+  WealthAnalyticsQuery,
+  WealthAnalyticsResponse,
   WealthDashboardResponse,
   WealthGrowthResponse,
   WorkoutsListResponse,
@@ -405,5 +411,55 @@ export const api = {
     request<{ triggered: string }>("/api/dev/notifications/trigger", {
       method: "POST",
       body: JSON.stringify({ type }),
+    }),
+
+  // Phase 5 — Multi-Horizon Past Analytics & Cached AI Summaries
+  getHealthAnalytics: (params: HealthAnalyticsQuery, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    qs.set("horizon", params.horizon);
+    if (params.anchor_date) qs.set("anchor_date", params.anchor_date);
+    if (params.start_date) qs.set("start_date", params.start_date);
+    if (params.end_date) qs.set("end_date", params.end_date);
+    if (params.meal_type && params.meal_type !== "all") {
+      qs.set("meal_type", params.meal_type);
+    }
+    if (params.activity_filter && params.activity_filter !== "all") {
+      qs.set("activity_filter", params.activity_filter);
+    }
+    if (params.calorie_status && params.calorie_status !== "all") {
+      qs.set("calorie_status", params.calorie_status);
+    }
+    return request<HealthAnalyticsResponse>(
+      `/api/analytics/health?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  getWealthAnalytics: (params: WealthAnalyticsQuery, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    qs.set("horizon", params.horizon);
+    if (params.anchor_date) qs.set("anchor_date", params.anchor_date);
+    if (params.start_date) qs.set("start_date", params.start_date);
+    if (params.end_date) qs.set("end_date", params.end_date);
+    if (params.expense_type && params.expense_type !== "all") {
+      qs.set("expense_type", params.expense_type);
+    }
+    if (params.category && params.category !== "all") {
+      qs.set("category", params.category);
+    }
+    return request<WealthAnalyticsResponse>(
+      `/api/analytics/wealth?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  getAnalyticsSummary: (
+    payload: AnalyticsSummaryRequest,
+    signal?: AbortSignal,
+  ) =>
+    request<AnalyticsSummaryResponse>("/api/analytics/summary", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal,
     }),
 };
