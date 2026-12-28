@@ -131,6 +131,40 @@ Most people juggle disconnected apps for budgeting, workouts, and calorie counti
       </p>
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <br />
+      <sub><code>HEALTH · PAST ANALYTICS</code></sub>
+      <h3>Multi-Horizon Health Analytics & AI Insights</h3>
+      <p>
+        Slice your history across <b>Day</b>, <b>Week</b>, <b>Month</b>, <b>3M</b>, or a <b>Custom</b> calendar range with interactive chips for <b>meal type</b>, <b>activity</b> (workouts / post-meal walks), and <b>calorie status</b>. Pairs fast deterministic charts — <b>Calories Intake vs. Target</b>, <b>Steps Trend</b>, <b>Weight Pace</b>, and <b>Weekday vs. Weekend</b> comparisons — with a cached, filter-aware <b>AI Summary</b> card grounded strictly in your real numbers.
+      </p>
+      <p align="center">
+        <img src="./docs/screenshots/health-analytics-1.jpg" alt="Health Analytics Filters and AI Summary" width="230" />
+        &nbsp;&nbsp;
+        <img src="./docs/screenshots/health-analytics-2.jpg" alt="Health Analytics KPIs and Calories Chart" width="230" />
+        &nbsp;&nbsp;
+        <img src="./docs/screenshots/health-analytics-3.jpg" alt="Health Analytics Steps and Weekday vs Weekend" width="230" />
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <br />
+      <sub><code>WEALTH · PAST ANALYTICS</code></sub>
+      <h3>Multi-Horizon Wealth Analytics & Cash Outflow Mix</h3>
+      <p>
+        Filter spending history by <b>Essential</b>, <b>Not Necessary</b>, <b>Investment</b>, or category (<b>Food</b>, <b>Groceries</b>, <b>Travel</b>, etc.). Explore stacked <b>Cash Outflow Mix</b> bars against your daily safe limit, ranked <b>Categories</b> donut breakdowns, <b>Food-to-Wallet</b> overlap, and a cached <b>AI Summary</b> with expandable <b>Patterns & Action Plan</b> insights.
+      </p>
+      <p align="center">
+        <img src="./docs/screenshots/wealth-analytics-1.jpg" alt="Wealth Analytics Filters and AI Summary" width="230" />
+        &nbsp;&nbsp;
+        <img src="./docs/screenshots/wealth-analytics-2.jpg" alt="Wealth Analytics KPIs and Cash Outflow Chart" width="230" />
+        &nbsp;&nbsp;
+        <img src="./docs/screenshots/wealth-analytics-3.jpg" alt="Wealth Analytics Category Breakdown" width="230" />
+      </p>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -146,7 +180,7 @@ Switch seamlessly between **Health** and **Wealth** via a top segmented toggle, 
 | **1. Dashboard (Today)**         | Cached "Future You" card, calorie intake meter (ember alert when over target), visual **Calories Burned** split (**BMR / Steps / Workout**), streak & recent meals | Cached "Future You" card, daily spend meter (`spent` label + ember alert when over limit), 3-way **Spend Split** (**Today / Month**), streak & recent expenses |
 | **2. Log (Food / Expenses)**     | Meal logging via **Photo, Voice, or Text** + editable confirmation card & signed photo thumbnails                                                                  | Manual, voice, or text expenses categorized as **Essential**, **Not Necessary**, or **Investment** with filter chips                                           |
 | **3. Active (Workout / Growth)** | Step sync (**Health Connect / HealthKit / Pedometer**), 10-min post-meal walk timer with **Combo Bonus** & live Android chronometer, manual workouts               | Monthly savings target progress, **Investments / SIPs**, **Income / Savings** inflows, and investment streaks                                                  |
-| **4. Past (Analytics)**          | Dynamic **Day / Week / Month** trends for calorie balance, step streaks, and weight trajectory _(Phase 5)_                                                         | Dynamic **Day / Week / Month** trends for spending ratios, savings rate, and investment consistency _(Phase 5)_                                                |
+| **4. Past (Analytics)**          | Multi-horizon (**Day / Week / Month / 3M / Custom** calendar range) trends, filter chips, **Calories vs. Target**, **Steps**, **Weight Pace**, **Weekday vs. Weekend**, and cached filter-aware **AI Summary** | Multi-horizon trends, type/category filter chips, stacked **Cash Outflow Mix**, ranked **Categories** donut, **Food-to-Wallet** overlap, and cached filter-aware **AI Summary** |
 
 ### 🔔 Dynamic, Context-Aware Notifications
 
@@ -236,9 +270,11 @@ health-wealth/
 │   ├── migrations/
 │   │   ├── 001_init.sql             # Core V1 schema + strict RLS lockdown
 │   │   ├── 002_projection_cache.sql # JSONB projection metadata cache columns
-│   │   └── 003_phase4_activity_notifications.sql # Push tokens, income & notification logs
+│   │   ├── 003_phase4_activity_notifications.sql # Push tokens, income & notification logs
+│   │   └── 004_phase5_analytics.sql # Analytics indexes & AI summary cache table
 │   ├── internal/
 │   │   ├── ai/                      # AIAnalyzer interface & GeminiAnalyzer
+│   │   ├── analytics/               # Multi-horizon deterministic analytics & summary fallbacks
 │   │   ├── config/                  # Environment config loader
 │   │   ├── db/                      # pgxpool (Supavisor simple protocol)
 │   │   ├── handlers/                # REST endpoints (profile, logs, meals, expenses, dashboards, activity, growth, devices)
@@ -286,6 +322,7 @@ Run these idempotent SQL migrations in **Supabase Dashboard → SQL Editor**:
 1. `backend/migrations/001_init.sql`
 2. `backend/migrations/002_projection_cache.sql`
 3. `backend/migrations/003_phase4_activity_notifications.sql`
+4. `backend/migrations/004_phase5_analytics.sql`
 
 Create a **private** Storage bucket named `meal-photos` and generate S3 credentials under **Storage → Settings → S3 Connection**.
 
